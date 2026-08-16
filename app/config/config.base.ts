@@ -8,6 +8,15 @@ export interface ConfigBaseProps {
 
 export type PersistNavigationConfig = ConfigBaseProps["persistNavigation"]
 
+const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL
+const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY
+
+if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+  throw new Error(
+    "Faltan EXPO_PUBLIC_SUPABASE_URL o EXPO_PUBLIC_SUPABASE_ANON_KEY en las variables de entorno.",
+  )
+}
+
 const BaseConfig: ConfigBaseProps = {
   // This feature is particularly useful in development mode, but
   // can be used in production as well if you prefer.
@@ -24,11 +33,8 @@ const BaseConfig: ConfigBaseProps = {
    */
   exitRoutes: ["Welcome"],
 
-  SUPABASE_URL:
-    process.env.EXPO_PUBLIC_SUPABASE_URL ?? "https://ccqpjayenwgywnsdsybs.supabase.co",
-  SUPABASE_ANON_KEY:
-    process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ??
-    "sb_publishable_QAm5j9KjosAW3zK4rCU-wA_IBKqxPoj",
+  SUPABASE_URL,
+  SUPABASE_ANON_KEY,
 }
 
 export default BaseConfig

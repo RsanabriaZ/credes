@@ -17,11 +17,20 @@ export type DemoTabParamList = {
 
 // App Stack Navigator types
 export type AppStackParamList = {
+  Main: undefined
   Welcome: undefined
   Login: undefined
   Demo: NavigatorScreenParams<DemoTabParamList>
   // 🔥 Your screens go here
   // IGNITE_GENERATOR_ANCHOR_APP_STACK_PARAM_LIST
+}
+
+export type MainTabParamList = {
+  Inicio: undefined
+  Creditos: undefined
+  Agenda: undefined
+  Cobros: undefined
+  Perfil: undefined
 }
 
 export type AppStackScreenProps<T extends keyof AppStackParamList> = NativeStackScreenProps<

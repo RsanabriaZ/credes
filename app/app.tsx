@@ -41,6 +41,7 @@ const config = {
     Login: {
       path: "",
     },
+    Main: "inicio",
     Welcome: "welcome",
     Demo: {
       screens: {
