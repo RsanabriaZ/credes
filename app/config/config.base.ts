@@ -2,6 +2,8 @@ export interface ConfigBaseProps {
   persistNavigation: "always" | "dev" | "prod" | "never"
   catchErrors: "always" | "dev" | "prod" | "never"
   exitRoutes: string[]
+  SUPABASE_URL: string
+  SUPABASE_ANON_KEY: string
 }
 
 export type PersistNavigationConfig = ConfigBaseProps["persistNavigation"]
@@ -21,6 +23,12 @@ const BaseConfig: ConfigBaseProps = {
    * is pressed while in that screen. Only affects Android.
    */
   exitRoutes: ["Welcome"],
+
+  SUPABASE_URL:
+    process.env.EXPO_PUBLIC_SUPABASE_URL ?? "https://ccqpjayenwgywnsdsybs.supabase.co",
+  SUPABASE_ANON_KEY:
+    process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ??
+    "sb_publishable_QAm5j9KjosAW3zK4rCU-wA_IBKqxPoj",
 }
 
 export default BaseConfig

@@ -84,6 +84,9 @@ web-build/
 
 # Configurations
 !env.js
+.env
+.env.*
+!.env.example
 
 /coverage
 
