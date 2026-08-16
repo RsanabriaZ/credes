@@ -3,37 +3,29 @@ import { Image, ImageStyle, TextStyle, View, ViewStyle } from "react-native"
 
 import { Screen } from "@/components/Screen"
 import { Text } from "@/components/Text"
-import { isRTL } from "@/i18n"
 import { useAppTheme } from "@/theme/context"
 import { $styles } from "@/theme/styles"
 import type { ThemedStyle } from "@/theme/types"
 import { useSafeAreaInsetsStyle } from "@/utils/useSafeAreaInsetsStyle"
 
-const welcomeLogo = require("@assets/images/logo.png")
-const welcomeFace = require("@assets/images/welcome-face.png")
+const credesIcon = require("@assets/images/credes-app-icon.png")
 
 export const WelcomeScreen: FC = function WelcomeScreen() {
-  const { themed, theme } = useAppTheme()
+  const { themed } = useAppTheme()
 
   const $bottomContainerInsets = useSafeAreaInsetsStyle(["bottom"])
 
   return (
     <Screen preset="fixed" contentContainerStyle={$styles.flex1}>
       <View style={themed($topContainer)}>
-        <Image style={themed($welcomeLogo)} source={welcomeLogo} resizeMode="contain" />
+        <Image style={themed($credesIcon)} source={credesIcon} resizeMode="contain" />
         <Text
           testID="welcome-heading"
           style={themed($welcomeHeading)}
           tx="welcomeScreen:readyForLaunch"
           preset="heading"
         />
-        <Text tx="welcomeScreen:exciting" preset="subheading" />
-        <Image
-          style={$welcomeFace}
-          source={welcomeFace}
-          resizeMode="contain"
-          tintColor={theme.colors.palette.neutral900}
-        />
+        <Text tx="welcomeScreen:exciting" preset="subheading" style={themed($welcomeSubtitle)} />
       </View>
 
       <View style={themed([$bottomContainer, $bottomContainerInsets])}>
@@ -46,7 +38,8 @@ export const WelcomeScreen: FC = function WelcomeScreen() {
 const $topContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   flexShrink: 1,
   flexGrow: 1,
-  flexBasis: "57%",
+  flexBasis: "62%",
+  alignItems: "center",
   justifyContent: "center",
   paddingHorizontal: spacing.lg,
 })
@@ -54,29 +47,26 @@ const $topContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
 const $bottomContainer: ThemedStyle<ViewStyle> = ({ colors, spacing }) => ({
   flexShrink: 1,
   flexGrow: 0,
-  flexBasis: "43%",
-  backgroundColor: colors.palette.neutral100,
-  borderTopLeftRadius: 16,
-  borderTopRightRadius: 16,
+  flexBasis: "38%",
+  backgroundColor: colors.palette.primary100,
+  borderTopLeftRadius: spacing.xl,
+  borderTopRightRadius: spacing.xl,
   paddingHorizontal: spacing.lg,
   justifyContent: "space-around",
 })
 
-const $welcomeLogo: ThemedStyle<ImageStyle> = ({ spacing }) => ({
-  height: 88,
-  width: "100%",
-  marginBottom: spacing.xxl,
+const $credesIcon: ThemedStyle<ImageStyle> = ({ spacing }) => ({
+  height: 176,
+  width: 176,
+  borderRadius: spacing.xl,
+  marginBottom: spacing.xl,
 })
-
-const $welcomeFace: ImageStyle = {
-  height: 169,
-  width: 269,
-  position: "absolute",
-  bottom: -47,
-  right: -80,
-  transform: [{ scaleX: isRTL ? -1 : 1 }],
-}
 
 const $welcomeHeading: ThemedStyle<TextStyle> = ({ spacing }) => ({
   marginBottom: spacing.md,
+  textAlign: "center",
+})
+
+const $welcomeSubtitle: ThemedStyle<TextStyle> = () => ({
+  textAlign: "center",
 })

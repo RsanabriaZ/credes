@@ -7,10 +7,9 @@ const ja: Translations = {
     back: "戻る",
   },
   welcomeScreen: {
-    postscript:
-      "注目！ — このアプリはお好みの見た目では無いかもしれません(デザイナーがこのスクリーンを送ってこない限りは。もしそうなら公開しちゃいましょう！)",
-    readyForLaunch: "このアプリはもう少しで公開できます！",
-    exciting: "(楽しみですね！)",
+    postscript: "融資、訪問、回収業務をひとつの場所で管理します。",
+    readyForLaunch: "Credesへようこそ",
+    exciting: "融資と回収を、いつでも確実に管理。",
   },
   errorScreen: {
     title: "問題が発生しました",

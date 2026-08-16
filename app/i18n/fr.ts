@@ -7,10 +7,9 @@ const fr: Translations = {
     back: "Retour",
   },
   welcomeScreen: {
-    postscript:
-      "psst  — Ce n'est probablement pas à quoi ressemble votre application. (À moins que votre designer ne vous ait donné ces écrans, dans ce cas, mettez la en prod !)",
-    readyForLaunch: "Votre application, presque prête pour le lancement !",
-    exciting: "(ohh, c'est excitant !)",
+    postscript: "Gérez les crédits, les visites et les activités de recouvrement au même endroit.",
+    readyForLaunch: "Bienvenue sur Credes",
+    exciting: "Crédit et recouvrement, toujours sous contrôle.",
   },
   errorScreen: {
     title: "Quelque chose s'est mal passé !",

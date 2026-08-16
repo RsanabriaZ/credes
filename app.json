@@ -1,5 +1,5 @@
 {
-  "name": "credes",
+  "name": "Credes",
   "slug": "credes",
   "scheme": "credes",
   "version": "1.0.0",
@@ -19,7 +19,7 @@
     "package": "com.credes",
     "adaptiveIcon": {
       "foregroundImage": "./assets/images/app-icon-android-adaptive-foreground.png",
-      "backgroundImage": "./assets/images/app-icon-android-adaptive-background.png"
+      "backgroundColor": "#F4F7FC"
     },
     "allowBackup": false,
     "edgeToEdgeEnabled": true
@@ -42,7 +42,7 @@
         "image": "./assets/images/app-icon-android-adaptive-foreground.png",
         "imageWidth": 300,
         "resizeMode": "contain",
-        "backgroundColor": "#191015"
+        "backgroundColor": "#F4F7FC"
       }
     ],
     [
@@ -59,9 +59,5 @@
   "experiments": {
     "tsconfigPaths": true
   },
-  "extra": {
-    "ignite": {
-      "version": "11.5.0"
-    }
-  }
+  "extra": {}
 }
