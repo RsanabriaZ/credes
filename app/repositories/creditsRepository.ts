@@ -1,6 +1,12 @@
 import { supabase } from "@/services/supabase"
-import type { CreditListItem, CreditListStatus } from "@/types/credits"
-import type { Agenda, Credit, GroupMember } from "@/types/database"
+import type {
+  CreditActivity,
+  CreditDetail,
+  CreditListItem,
+  CreditListStatus,
+  CreditMember,
+} from "@/types/credits"
+import type { Agenda, Credit, GroupMember, Payment, Person } from "@/types/database"
 
 type ListCredit = Pick<
   Credit,
@@ -14,6 +20,22 @@ type ListCredit = Pick<
 >
 type PendingAgenda = Pick<Agenda, "credit_id" | "scheduled_date">
 type Member = Pick<GroupMember, "group_id">
+type DetailCredit = Pick<
+  Credit,
+  | "advisor_id"
+  | "credit_number"
+  | "group_id"
+  | "group_name"
+  | "id"
+  | "original_amount"
+  | "outstanding_balance"
+  | "person_id"
+  | "status"
+>
+type DetailMember = Pick<GroupMember, "person_id">
+type DetailPerson = Pick<Person, "full_name" | "id" | "phone">
+type DetailPayment = Pick<Payment, "amount" | "id" | "payment_date">
+type DetailAgenda = Pick<Agenda, "completed_at" | "id" | "notes" | "scheduled_date">
 
 const VISIBLE_STATUSES = ["active", "defaulted"]
 
@@ -114,4 +136,126 @@ export async function getAssignedCredits(): Promise<CreditListItem[]> {
       status: getStatus(credit, nextPaymentDate),
     }
   })
+}
+
+export async function getCreditDetail(creditId: string): Promise<CreditDetail> {
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser()
+
+  if (authError) throw authError
+  if (!user) throw new Error("No hay una sesión autenticada.")
+
+  const creditResult = await supabase
+    .from("credits")
+    .select(
+      "id, advisor_id, credit_number, group_name, group_id, person_id, original_amount, outstanding_balance, status",
+    )
+    .eq("id", creditId)
+    .eq("advisor_id", user.id)
+    .maybeSingle()
+
+  if (creditResult.error) {
+    throw getDatabaseError("No se pudo cargar el detalle del crédito", creditResult.error)
+  }
+  if (!creditResult.data) throw new Error("No se encontró el crédito solicitado.")
+
+  const credit = creditResult.data as DetailCredit
+  const today = getTodayInElSalvador()
+  const [agendaResult, completedAgendaResult, paymentsResult, groupMembersResult] =
+    await Promise.all([
+      supabase
+        .from("agenda")
+        .select("scheduled_date")
+        .eq("credit_id", creditId)
+        .eq("status", "pending")
+        .gte("scheduled_date", today)
+        .order("scheduled_date", { ascending: true })
+        .limit(1),
+      supabase
+        .from("agenda")
+        .select("id, scheduled_date, completed_at, notes")
+        .eq("credit_id", creditId)
+        .eq("status", "completed")
+        .order("completed_at", { ascending: false, nullsFirst: false })
+        .limit(5),
+      supabase
+        .from("payments")
+        .select("id, amount, payment_date")
+        .eq("credit_id", creditId)
+        .order("payment_date", { ascending: false })
+        .limit(5),
+      credit.group_id
+        ? supabase.from("group_members").select("person_id").eq("group_id", credit.group_id)
+        : Promise.resolve({ data: [] as DetailMember[], error: null }),
+    ])
+
+  if (agendaResult.error) {
+    throw getDatabaseError("No se pudo cargar el próximo pago", agendaResult.error)
+  }
+  if (completedAgendaResult.error) {
+    throw getDatabaseError("No se pudo cargar el historial de visitas", completedAgendaResult.error)
+  }
+  if (paymentsResult.error) {
+    throw getDatabaseError("No se pudo cargar el historial de pagos", paymentsResult.error)
+  }
+  if (groupMembersResult.error) {
+    throw getDatabaseError("No se pudieron cargar los integrantes", groupMembersResult.error)
+  }
+
+  const memberLinks = (groupMembersResult.data ?? []) as DetailMember[]
+  const personIds = credit.person_id
+    ? [credit.person_id]
+    : memberLinks.map((member) => member.person_id)
+  const personsResult = personIds.length
+    ? await supabase
+        .from("persons")
+        .select("id, full_name, phone")
+        .in("id", personIds)
+        .order("full_name", { ascending: true })
+    : { data: [] as DetailPerson[], error: null }
+
+  if (personsResult.error) {
+    throw getDatabaseError("No se pudieron cargar las personas del crédito", personsResult.error)
+  }
+
+  const members: CreditMember[] = ((personsResult.data ?? []) as DetailPerson[]).map((person) => ({
+    id: person.id,
+    fullName: person.full_name,
+    phone: person.phone,
+  }))
+  const payments: CreditActivity[] = ((paymentsResult.data ?? []) as DetailPayment[]).map(
+    (payment) => ({
+      id: payment.id,
+      type: "PAYMENT",
+      occurredAt: payment.payment_date,
+      amount: Number(payment.amount),
+    }),
+  )
+  const visits: CreditActivity[] = ((completedAgendaResult.data ?? []) as DetailAgenda[]).map(
+    (agenda) => ({
+      id: agenda.id,
+      type: "VISIT",
+      occurredAt: agenda.completed_at ?? `${agenda.scheduled_date}T00:00:00-06:00`,
+      notes: agenda.notes,
+    }),
+  )
+  const nextPaymentDate = agendaResult.data?.[0]?.scheduled_date ?? null
+
+  return {
+    id: credit.id,
+    creditNumber: credit.credit_number,
+    borrowerName: credit.group_name,
+    borrowerType: credit.group_id ? "group" : "person",
+    originalAmount: Number(credit.original_amount),
+    outstandingBalance: Number(credit.outstanding_balance),
+    status: getStatus(credit, nextPaymentDate),
+    nextPaymentDate,
+    weeklyPayment: null,
+    members,
+    recentActivity: [...payments, ...visits]
+      .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))
+      .slice(0, 3),
+  }
 }

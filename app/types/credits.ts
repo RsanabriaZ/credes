@@ -10,3 +10,37 @@ export interface CreditListItem {
   outstandingBalance: number
   status: CreditListStatus
 }
+
+export interface CreditMember {
+  id: string
+  fullName: string
+  phone: string | null
+}
+
+export type CreditActivity =
+  | {
+      id: string
+      type: "PAYMENT"
+      occurredAt: string
+      amount: number
+    }
+  | {
+      id: string
+      type: "VISIT"
+      occurredAt: string
+      notes: string | null
+    }
+
+export interface CreditDetail {
+  id: string
+  creditNumber: string
+  borrowerName: string
+  borrowerType: "group" | "person"
+  originalAmount: number
+  outstandingBalance: number
+  status: CreditListStatus
+  nextPaymentDate: string | null
+  weeklyPayment: number | null
+  members: CreditMember[]
+  recentActivity: CreditActivity[]
+}

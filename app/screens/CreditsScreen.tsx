@@ -8,6 +8,8 @@ import {
   View,
   ViewStyle,
 } from "react-native"
+import { useNavigation } from "@react-navigation/native"
+import { NativeStackNavigationProp } from "@react-navigation/native-stack"
 import { AlertCircle, Bell, Menu, Search } from "lucide-react-native"
 
 import { CreditCard } from "@/components/credits/CreditCard"
@@ -15,6 +17,7 @@ import { Screen } from "@/components/Screen"
 import { Text } from "@/components/Text"
 import { TextField } from "@/components/TextField"
 import { useCredits } from "@/hooks/useCredits"
+import type { CreditsStackParamList } from "@/navigators/navigationTypes"
 import { useAppTheme } from "@/theme/context"
 import type { ThemedStyle } from "@/theme/types"
 import type { CreditListStatus } from "@/types/credits"
@@ -33,6 +36,7 @@ export function CreditsScreen() {
   const { credits, error, isLoading, isRefreshing, refresh, retry } = useCredits()
   const [query, setQuery] = useState("")
   const [filter, setFilter] = useState<Filter>("TODOS")
+  const navigation = useNavigation<NativeStackNavigationProp<CreditsStackParamList>>()
 
   const visibleCredits = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase("es")
@@ -91,7 +95,12 @@ export function CreditsScreen() {
         <FlatList
           data={visibleCredits}
           keyExtractor={(credit) => credit.id}
-          renderItem={({ item }) => <CreditCard credit={item} />}
+          renderItem={({ item }) => (
+            <CreditCard
+              credit={item}
+              onPress={() => navigation.navigate("CreditDetail", { creditId: item.id })}
+            />
+          )}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={$listContent}

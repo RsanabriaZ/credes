@@ -1,17 +1,29 @@
 import { ComponentType } from "react"
 import { TextStyle, ViewStyle } from "react-native"
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs"
+import { createNativeStackNavigator } from "@react-navigation/native-stack"
 import { CalendarDays, CircleDollarSign, House, UserRound, UsersRound } from "lucide-react-native"
 
+import { CreditDetailScreen } from "@/screens/CreditDetailScreen"
 import { CreditsScreen } from "@/screens/CreditsScreen"
 import { HomeScreen } from "@/screens/HomeScreen"
 import { PlaceholderScreen } from "@/screens/PlaceholderScreen"
 import { useAppTheme } from "@/theme/context"
 import type { ThemedStyle } from "@/theme/types"
 
-import type { MainTabParamList } from "./navigationTypes"
+import type { CreditsStackParamList, MainTabParamList } from "./navigationTypes"
 
 const Tabs = createBottomTabNavigator<MainTabParamList>()
+const CreditsStack = createNativeStackNavigator<CreditsStackParamList>()
+
+function CreditsNavigator() {
+  return (
+    <CreditsStack.Navigator screenOptions={{ headerShown: false }}>
+      <CreditsStack.Screen name="CreditList" component={CreditsScreen} />
+      <CreditsStack.Screen name="CreditDetail" component={CreditDetailScreen} />
+    </CreditsStack.Navigator>
+  )
+}
 
 const AgendaScreen = () => <PlaceholderScreen title="Agenda" />
 const CollectionsScreen = () => <PlaceholderScreen title="Cobros" />
@@ -44,7 +56,7 @@ export function MainTabNavigator() {
       }}
     >
       <Tabs.Screen name="Inicio" component={HomeScreen} />
-      <Tabs.Screen name="Creditos" component={CreditsScreen} options={{ title: "Créditos" }} />
+      <Tabs.Screen name="Creditos" component={CreditsNavigator} options={{ title: "Créditos" }} />
       <Tabs.Screen name="Agenda" component={AgendaScreen} />
       <Tabs.Screen name="Cobros" component={CollectionsScreen} />
       <Tabs.Screen name="Perfil" component={ProfileScreen} />

@@ -25,9 +25,14 @@ export type AppStackParamList = {
   // IGNITE_GENERATOR_ANCHOR_APP_STACK_PARAM_LIST
 }
 
+export type CreditsStackParamList = {
+  CreditList: undefined
+  CreditDetail: { creditId: string }
+}
+
 export type MainTabParamList = {
   Inicio: undefined
-  Creditos: undefined
+  Creditos: NavigatorScreenParams<CreditsStackParamList> | undefined
   Agenda: undefined
   Cobros: undefined
   Perfil: undefined
