@@ -35,7 +35,7 @@ export type CreditsStackParamList = {
 
 export type AgendaStackParamList = {
   AgendaList: undefined
-  NewVisit: { agendaId: string }
+  NewVisit: { agendaId: string; returnToCreditId?: string }
   Collection: { agendaId: string; visitResult: VisitResult }
   VisitSummary: { agendaId: string; paymentId: string; visitResult: VisitResult }
 }

@@ -8,6 +8,7 @@ import {
   View,
   ViewStyle,
 } from "react-native"
+import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs"
 import { NativeStackScreenProps } from "@react-navigation/native-stack"
 import {
   ArrowLeft,
@@ -32,7 +33,7 @@ import { Text } from "@/components/Text"
 import { TextField } from "@/components/TextField"
 import { useAgendaExpenses } from "@/hooks/useAgendaExpenses"
 import { useAgendaVisit } from "@/hooks/useAgendaVisit"
-import type { AgendaStackParamList } from "@/navigators/navigationTypes"
+import type { AgendaStackParamList, MainTabParamList } from "@/navigators/navigationTypes"
 import { useAppTheme } from "@/theme/context"
 import type { ThemedStyle } from "@/theme/types"
 import type { VisitResult } from "@/types/agenda"
@@ -121,6 +122,20 @@ export function NewVisitScreen({ navigation, route }: Props) {
   const [hasExpenses, setHasExpenses] = useState(false)
   const [expenses, setExpenses] = useState<FormExpense[]>([])
   const hasInitializedExpenses = useRef(false)
+
+  const goBack = () => {
+    if (!route.params.returnToCreditId) {
+      navigation.goBack()
+      return
+    }
+
+    const tabsNavigation = navigation.getParent<BottomTabNavigationProp<MainTabParamList>>()
+    navigation.popToTop()
+    tabsNavigation?.navigate("Creditos", {
+      screen: "CreditDetail",
+      params: { creditId: route.params.returnToCreditId },
+    })
+  }
 
   useEffect(() => {
     if (!data) return
@@ -215,9 +230,11 @@ export function NewVisitScreen({ navigation, route }: Props) {
       <View style={themed($header)}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Volver a la agenda"
+          accessibilityLabel={
+            route.params.returnToCreditId ? "Volver al detalle del crédito" : "Volver a la agenda"
+          }
           hitSlop={12}
-          onPress={navigation.goBack}
+          onPress={goBack}
         >
           <ArrowLeft color={theme.colors.text} size={29} />
         </Pressable>

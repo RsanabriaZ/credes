@@ -9,6 +9,7 @@ import {
   View,
   ViewStyle,
 } from "react-native"
+import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs"
 import { NativeStackScreenProps } from "@react-navigation/native-stack"
 import {
   ArrowLeft,
@@ -24,7 +25,7 @@ import {
 import { Screen } from "@/components/Screen"
 import { Text } from "@/components/Text"
 import { useCreditDetail } from "@/hooks/useCreditDetail"
-import type { CreditsStackParamList } from "@/navigators/navigationTypes"
+import type { CreditsStackParamList, MainTabParamList } from "@/navigators/navigationTypes"
 import { useAppTheme } from "@/theme/context"
 import type { ThemedStyle } from "@/theme/types"
 import type { CreditActivity, CreditListStatus, CreditMember } from "@/types/credits"
@@ -193,6 +194,17 @@ export function CreditDetailScreen({ navigation, route }: Props) {
                     key={`${activity.type}-${activity.id}`}
                     activity={activity}
                     isLast={index === data.recentActivity.length - 1}
+                    onPress={
+                      activity.type === "VISIT"
+                        ? () =>
+                            navigation
+                              .getParent<BottomTabNavigationProp<MainTabParamList>>()
+                              ?.navigate("Agenda", {
+                                screen: "NewVisit",
+                                params: { agendaId: activity.id, returnToCreditId: data.id },
+                              })
+                        : undefined
+                    }
                   />
                 ))
               ) : (
@@ -345,7 +357,15 @@ function MemberRow({ member, isLast }: { member: CreditMember; isLast: boolean }
   )
 }
 
-function ActivityRow({ activity, isLast }: { activity: CreditActivity; isLast: boolean }) {
+function ActivityRow({
+  activity,
+  isLast,
+  onPress,
+}: {
+  activity: CreditActivity
+  isLast: boolean
+  onPress?: () => void
+}) {
   const { themed } = useAppTheme()
   const isPayment = activity.type === "PAYMENT"
   const Icon = isPayment ? CircleDollarSign : ClipboardList
@@ -359,7 +379,13 @@ function ActivityRow({ activity, isLast }: { activity: CreditActivity; isLast: b
         }[activity.status]
       : null
   return (
-    <View style={[$activityRow, !isLast && themed($rowBorder)]}>
+    <Pressable
+      accessibilityRole={onPress ? "button" : undefined}
+      accessibilityLabel={onPress ? `Abrir ${visitLabel?.toLocaleLowerCase("es")}` : undefined}
+      disabled={!onPress}
+      onPress={onPress}
+      style={({ pressed }) => [$activityRow, !isLast && themed($rowBorder), pressed && $pressed]}
+    >
       <View style={[$activityIcon, !isPayment && $visitIcon]}>
         <Icon color={isPayment ? "#08A6AC" : "#0967ED"} size={23} />
       </View>
@@ -374,7 +400,7 @@ function ActivityRow({ activity, isLast }: { activity: CreditActivity; isLast: b
         {isPayment ? `+${currency.format(activity.amount)}` : activity.notes ? "Nota agregada" : ""}
       </Text>
       <ChevronRight color="#53678F" size={22} />
-    </View>
+    </Pressable>
   )
 }
 
