@@ -3,6 +3,7 @@ import { TextStyle, ViewStyle } from "react-native"
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs"
 import { CalendarDays, CircleDollarSign, House, UserRound, UsersRound } from "lucide-react-native"
 
+import { CreditsScreen } from "@/screens/CreditsScreen"
 import { HomeScreen } from "@/screens/HomeScreen"
 import { PlaceholderScreen } from "@/screens/PlaceholderScreen"
 import { useAppTheme } from "@/theme/context"
@@ -12,7 +13,6 @@ import type { MainTabParamList } from "./navigationTypes"
 
 const Tabs = createBottomTabNavigator<MainTabParamList>()
 
-const CreditsScreen = () => <PlaceholderScreen title="Créditos" />
 const AgendaScreen = () => <PlaceholderScreen title="Agenda" />
 const CollectionsScreen = () => <PlaceholderScreen title="Cobros" />
 const ProfileScreen = () => <PlaceholderScreen title="Perfil" />
