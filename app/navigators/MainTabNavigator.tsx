@@ -6,6 +6,7 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack"
 import { CalendarDays, CircleDollarSign, House, UserRound, UsersRound } from "lucide-react-native"
 
 import { AgendaScreen } from "@/screens/AgendaScreen"
+import { CollectionScreen } from "@/screens/CollectionScreen"
 import { CreditDetailScreen } from "@/screens/CreditDetailScreen"
 import { CreditsScreen } from "@/screens/CreditsScreen"
 import { HomeScreen } from "@/screens/HomeScreen"
@@ -38,6 +39,7 @@ function AgendaNavigator() {
     <AgendaStack.Navigator screenOptions={{ headerShown: false }}>
       <AgendaStack.Screen name="AgendaList" component={AgendaScreen} />
       <AgendaStack.Screen name="NewVisit" component={NewVisitScreen} />
+      <AgendaStack.Screen name="Collection" component={CollectionScreen} />
     </AgendaStack.Navigator>
   )
 }
@@ -77,10 +79,11 @@ export function MainTabNavigator() {
         name="Agenda"
         component={AgendaNavigator}
         options={({ route }) => ({
-          tabBarStyle:
-            getFocusedRouteNameFromRoute(route) === "NewVisit"
-              ? { display: "none" }
-              : themed($tabBar),
+          tabBarStyle: ["NewVisit", "Collection"].includes(
+            getFocusedRouteNameFromRoute(route) ?? "",
+          )
+            ? { display: "none" }
+            : themed($tabBar),
         })}
       />
       <Tabs.Screen name="Cobros" component={CollectionsScreen} />

@@ -104,10 +104,7 @@ export function NewVisitScreen({ navigation, route }: Props) {
   const continueFlow = async () => {
     const wasSaved = await saveDraft(false)
     if (!wasSaved) return
-    Alert.alert(
-      "Información guardada",
-      `Resultado: ${RESULTS.find((item) => item.value === result)?.label}. El siguiente paso será registrar el cobro.`,
-    )
+    navigation.navigate("Collection", { agendaId: route.params.agendaId })
   }
 
   return (

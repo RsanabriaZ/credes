@@ -33,6 +33,7 @@ export type CreditsStackParamList = {
 export type AgendaStackParamList = {
   AgendaList: undefined
   NewVisit: { agendaId: string }
+  Collection: { agendaId: string }
 }
 
 export type MainTabParamList = {
