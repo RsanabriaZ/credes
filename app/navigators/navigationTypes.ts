@@ -30,10 +30,15 @@ export type CreditsStackParamList = {
   CreditDetail: { creditId: string }
 }
 
+export type AgendaStackParamList = {
+  AgendaList: undefined
+  NewVisit: { agendaId: string }
+}
+
 export type MainTabParamList = {
   Inicio: undefined
   Creditos: NavigatorScreenParams<CreditsStackParamList> | undefined
-  Agenda: undefined
+  Agenda: NavigatorScreenParams<AgendaStackParamList> | undefined
   Cobros: undefined
   Perfil: undefined
 }

@@ -8,7 +8,7 @@ import {
   View,
   ViewStyle,
 } from "react-native"
-import { NavigationProp, useNavigation } from "@react-navigation/native"
+import { NativeStackScreenProps } from "@react-navigation/native-stack"
 import {
   AlertCircle,
   Bell,
@@ -24,7 +24,7 @@ import { AgendaVisitCard } from "@/components/agenda/AgendaVisitCard"
 import { Screen } from "@/components/Screen"
 import { Text } from "@/components/Text"
 import { useAgenda } from "@/hooks/useAgenda"
-import type { MainTabParamList } from "@/navigators/navigationTypes"
+import type { AgendaStackParamList } from "@/navigators/navigationTypes"
 import { useAppTheme } from "@/theme/context"
 import type { ThemedStyle } from "@/theme/types"
 import type { AgendaFilter, AgendaVisit } from "@/types/agenda"
@@ -61,9 +61,10 @@ function formatHeaderDate(date: string) {
   }
 }
 
-export function AgendaScreen() {
+type Props = NativeStackScreenProps<AgendaStackParamList, "AgendaList">
+
+export function AgendaScreen({ navigation }: Props) {
   const { themed, theme } = useAppTheme()
-  const navigation = useNavigation<NavigationProp<MainTabParamList>>()
   const { data, error, isLoading, isRefreshing, refresh, retry } = useAgenda()
   const [filter, setFilter] = useState<AgendaFilter>("HOY")
   const date = formatHeaderDate(data?.today ?? new Date().toISOString().slice(0, 10))
@@ -82,10 +83,7 @@ export function AgendaScreen() {
   }, [data, filter])
 
   const openVisit = (visit: AgendaVisit) => {
-    navigation.navigate("Creditos", {
-      screen: "CreditDetail",
-      params: { creditId: visit.creditId },
-    })
+    navigation.navigate("NewVisit", { agendaId: visit.id })
   }
 
   return (

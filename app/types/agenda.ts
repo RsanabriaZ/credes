@@ -24,3 +24,25 @@ export interface AgendaData {
     overdue: number
   }
 }
+
+export interface AgendaVisitDetail {
+  id: string
+  creditId: string
+  creditNumber: string
+  clientName: string
+  address: string
+  isActive: boolean
+  outstandingBalance: number
+  pendingInstallments: number
+  nextInstallmentDate: string | null
+  nextInstallmentAmount: number | null
+  scheduledDate: string
+  scheduledTime: string | null
+  notes: string
+}
+
+export interface AgendaVisitDraft {
+  notes: string
+  scheduledDate: string
+  scheduledTime: string | null
+}

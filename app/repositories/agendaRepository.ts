@@ -1,5 +1,11 @@
 import { supabase } from "@/services/supabase"
-import type { AgendaData, AgendaVisit, AgendaVisitStatus } from "@/types/agenda"
+import type {
+  AgendaData,
+  AgendaVisit,
+  AgendaVisitDetail,
+  AgendaVisitDraft,
+  AgendaVisitStatus,
+} from "@/types/agenda"
 import type { Agenda, Credit } from "@/types/database"
 
 type AgendaRow = Pick<
@@ -115,4 +121,96 @@ export async function getAgenda(): Promise<AgendaData> {
       overdue: todaysVisits.filter((visit) => visit.status === "ATRASADO").length,
     },
   }
+}
+
+export async function getAgendaVisitDetail(agendaId: string): Promise<AgendaVisitDetail> {
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser()
+
+  if (authError) throw authError
+  if (!user) throw new Error("No hay una sesión autenticada.")
+
+  const agendaResult = await supabase
+    .from("agenda")
+    .select("id, credit_id, scheduled_date, scheduled_time, notes")
+    .eq("id", agendaId)
+    .eq("advisor_id", user.id)
+    .maybeSingle()
+
+  if (agendaResult.error) {
+    throw getDatabaseError("No se pudo cargar la visita", agendaResult.error)
+  }
+  if (!agendaResult.data) throw new Error("No se encontró la visita solicitada.")
+
+  const agenda = agendaResult.data
+  const [creditResult, pendingAgendaResult] = await Promise.all([
+    supabase
+      .from("credits")
+      .select("id, credit_number, group_name, address, outstanding_balance, status")
+      .eq("id", agenda.credit_id)
+      .eq("advisor_id", user.id)
+      .maybeSingle(),
+    supabase
+      .from("agenda")
+      .select("scheduled_date")
+      .eq("credit_id", agenda.credit_id)
+      .eq("advisor_id", user.id)
+      .eq("status", "pending")
+      .gte("scheduled_date", getTodayInElSalvador())
+      .order("scheduled_date", { ascending: true }),
+  ])
+
+  if (creditResult.error) {
+    throw getDatabaseError("No se pudo cargar el crédito de la visita", creditResult.error)
+  }
+  if (!creditResult.data) throw new Error("No se encontró el crédito de la visita.")
+  if (pendingAgendaResult.error) {
+    throw getDatabaseError("No se pudieron cargar las cuotas pendientes", pendingAgendaResult.error)
+  }
+
+  const credit = creditResult.data
+  const pendingAgenda = pendingAgendaResult.data ?? []
+
+  return {
+    id: agenda.id,
+    creditId: agenda.credit_id,
+    creditNumber: credit.credit_number,
+    clientName: credit.group_name,
+    address: credit.address?.trim() || "Ubicación no registrada",
+    isActive: credit.status === "active",
+    outstandingBalance: Number(credit.outstanding_balance),
+    pendingInstallments: pendingAgenda.length,
+    nextInstallmentDate: pendingAgenda[0]?.scheduled_date ?? null,
+    nextInstallmentAmount: null,
+    scheduledDate: agenda.scheduled_date,
+    scheduledTime: agenda.scheduled_time,
+    notes: agenda.notes ?? "",
+  }
+}
+
+export async function saveAgendaVisitDraft(agendaId: string, draft: AgendaVisitDraft) {
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser()
+
+  if (authError) throw authError
+  if (!user) throw new Error("No hay una sesión autenticada.")
+
+  const result = await supabase
+    .from("agenda")
+    .update({
+      notes: draft.notes.trim() || null,
+      scheduled_date: draft.scheduledDate,
+      scheduled_time: draft.scheduledTime,
+    })
+    .eq("id", agendaId)
+    .eq("advisor_id", user.id)
+    .select("id")
+    .maybeSingle()
+
+  if (result.error) throw getDatabaseError("No se pudo guardar la visita", result.error)
+  if (!result.data) throw new Error("No se encontró la visita que intentas guardar.")
 }

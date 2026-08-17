@@ -1,6 +1,7 @@
 import { ComponentType } from "react"
 import { TextStyle, ViewStyle } from "react-native"
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs"
+import { getFocusedRouteNameFromRoute } from "@react-navigation/native"
 import { createNativeStackNavigator } from "@react-navigation/native-stack"
 import { CalendarDays, CircleDollarSign, House, UserRound, UsersRound } from "lucide-react-native"
 
@@ -8,14 +9,20 @@ import { AgendaScreen } from "@/screens/AgendaScreen"
 import { CreditDetailScreen } from "@/screens/CreditDetailScreen"
 import { CreditsScreen } from "@/screens/CreditsScreen"
 import { HomeScreen } from "@/screens/HomeScreen"
+import { NewVisitScreen } from "@/screens/NewVisitScreen"
 import { PlaceholderScreen } from "@/screens/PlaceholderScreen"
 import { useAppTheme } from "@/theme/context"
 import type { ThemedStyle } from "@/theme/types"
 
-import type { CreditsStackParamList, MainTabParamList } from "./navigationTypes"
+import type {
+  AgendaStackParamList,
+  CreditsStackParamList,
+  MainTabParamList,
+} from "./navigationTypes"
 
 const Tabs = createBottomTabNavigator<MainTabParamList>()
 const CreditsStack = createNativeStackNavigator<CreditsStackParamList>()
+const AgendaStack = createNativeStackNavigator<AgendaStackParamList>()
 
 function CreditsNavigator() {
   return (
@@ -23,6 +30,15 @@ function CreditsNavigator() {
       <CreditsStack.Screen name="CreditList" component={CreditsScreen} />
       <CreditsStack.Screen name="CreditDetail" component={CreditDetailScreen} />
     </CreditsStack.Navigator>
+  )
+}
+
+function AgendaNavigator() {
+  return (
+    <AgendaStack.Navigator screenOptions={{ headerShown: false }}>
+      <AgendaStack.Screen name="AgendaList" component={AgendaScreen} />
+      <AgendaStack.Screen name="NewVisit" component={NewVisitScreen} />
+    </AgendaStack.Navigator>
   )
 }
 
@@ -57,7 +73,16 @@ export function MainTabNavigator() {
     >
       <Tabs.Screen name="Inicio" component={HomeScreen} />
       <Tabs.Screen name="Creditos" component={CreditsNavigator} options={{ title: "Créditos" }} />
-      <Tabs.Screen name="Agenda" component={AgendaScreen} />
+      <Tabs.Screen
+        name="Agenda"
+        component={AgendaNavigator}
+        options={({ route }) => ({
+          tabBarStyle:
+            getFocusedRouteNameFromRoute(route) === "NewVisit"
+              ? { display: "none" }
+              : themed($tabBar),
+        })}
+      />
       <Tabs.Screen name="Cobros" component={CollectionsScreen} />
       <Tabs.Screen name="Perfil" component={ProfileScreen} />
     </Tabs.Navigator>
