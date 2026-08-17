@@ -4,6 +4,7 @@ import { createBottomTabNavigator } from "@react-navigation/bottom-tabs"
 import { createNativeStackNavigator } from "@react-navigation/native-stack"
 import { CalendarDays, CircleDollarSign, House, UserRound, UsersRound } from "lucide-react-native"
 
+import { AgendaScreen } from "@/screens/AgendaScreen"
 import { CreditDetailScreen } from "@/screens/CreditDetailScreen"
 import { CreditsScreen } from "@/screens/CreditsScreen"
 import { HomeScreen } from "@/screens/HomeScreen"
@@ -25,7 +26,6 @@ function CreditsNavigator() {
   )
 }
 
-const AgendaScreen = () => <PlaceholderScreen title="Agenda" />
 const CollectionsScreen = () => <PlaceholderScreen title="Cobros" />
 const ProfileScreen = () => <PlaceholderScreen title="Perfil" />
 
