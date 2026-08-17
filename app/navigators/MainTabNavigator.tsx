@@ -12,6 +12,7 @@ import { CreditsScreen } from "@/screens/CreditsScreen"
 import { HomeScreen } from "@/screens/HomeScreen"
 import { NewVisitScreen } from "@/screens/NewVisitScreen"
 import { PlaceholderScreen } from "@/screens/PlaceholderScreen"
+import { VisitSummaryScreen } from "@/screens/VisitSummaryScreen"
 import { useAppTheme } from "@/theme/context"
 import type { ThemedStyle } from "@/theme/types"
 
@@ -40,6 +41,7 @@ function AgendaNavigator() {
       <AgendaStack.Screen name="AgendaList" component={AgendaScreen} />
       <AgendaStack.Screen name="NewVisit" component={NewVisitScreen} />
       <AgendaStack.Screen name="Collection" component={CollectionScreen} />
+      <AgendaStack.Screen name="VisitSummary" component={VisitSummaryScreen} />
     </AgendaStack.Navigator>
   )
 }
@@ -79,7 +81,7 @@ export function MainTabNavigator() {
         name="Agenda"
         component={AgendaNavigator}
         options={({ route }) => ({
-          tabBarStyle: ["NewVisit", "Collection"].includes(
+          tabBarStyle: ["NewVisit", "Collection", "VisitSummary"].includes(
             getFocusedRouteNameFromRoute(route) ?? "",
           )
             ? { display: "none" }

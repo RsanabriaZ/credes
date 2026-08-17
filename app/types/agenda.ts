@@ -2,6 +2,8 @@ export type AgendaFilter = "HOY" | "PROXIMAS" | "COMPLETADAS"
 
 export type AgendaVisitStatus = "AL_DIA" | "POR_VENCER" | "ATRASADO" | "COMPLETADA"
 
+export type VisitResult = "REALIZADA" | "REPROGRAMADA" | "NO_REALIZADA" | "NO_APLICA"
+
 export interface AgendaVisit {
   id: string
   creditId: string

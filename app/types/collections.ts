@@ -8,3 +8,7 @@ export interface PaymentDraft {
   reference: string
   notes: string
 }
+
+export interface PaymentDetail extends PaymentDraft {
+  id: string
+}

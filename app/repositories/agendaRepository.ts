@@ -5,6 +5,7 @@ import type {
   AgendaVisitDetail,
   AgendaVisitDraft,
   AgendaVisitStatus,
+  VisitResult,
 } from "@/types/agenda"
 import type { Agenda, Credit } from "@/types/database"
 
@@ -213,4 +214,31 @@ export async function saveAgendaVisitDraft(agendaId: string, draft: AgendaVisitD
 
   if (result.error) throw getDatabaseError("No se pudo guardar la visita", result.error)
   if (!result.data) throw new Error("No se encontró la visita que intentas guardar.")
+}
+
+export async function finalizeAgendaVisit(agendaId: string, visitResult: VisitResult) {
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser()
+
+  if (authError) throw authError
+  if (!user) throw new Error("No hay una sesión autenticada.")
+
+  const status =
+    visitResult === "REALIZADA"
+      ? "completed"
+      : visitResult === "REPROGRAMADA"
+        ? "rescheduled"
+        : "cancelled"
+  const result = await supabase
+    .from("agenda")
+    .update({ status, completed_at: new Date().toISOString() })
+    .eq("id", agendaId)
+    .eq("advisor_id", user.id)
+    .select("id")
+    .maybeSingle()
+
+  if (result.error) throw getDatabaseError("No se pudo finalizar la visita", result.error)
+  if (!result.data) throw new Error("No se encontró la visita que intentas finalizar.")
 }

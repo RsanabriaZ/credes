@@ -30,9 +30,9 @@ import { useAgendaVisit } from "@/hooks/useAgendaVisit"
 import type { AgendaStackParamList } from "@/navigators/navigationTypes"
 import { useAppTheme } from "@/theme/context"
 import type { ThemedStyle } from "@/theme/types"
+import type { VisitResult } from "@/types/agenda"
 
 type Props = NativeStackScreenProps<AgendaStackParamList, "NewVisit">
-type VisitResult = "REALIZADA" | "REPROGRAMADA" | "NO_REALIZADA" | "NO_APLICA"
 type EditableField = "date" | "time" | null
 
 const currency = new Intl.NumberFormat("es-SV", {
@@ -104,7 +104,7 @@ export function NewVisitScreen({ navigation, route }: Props) {
   const continueFlow = async () => {
     const wasSaved = await saveDraft(false)
     if (!wasSaved) return
-    navigation.navigate("Collection", { agendaId: route.params.agendaId })
+    navigation.navigate("Collection", { agendaId: route.params.agendaId, visitResult: result })
   }
 
   return (

@@ -7,6 +7,8 @@ import {
 } from "@react-navigation/native"
 import { NativeStackScreenProps } from "@react-navigation/native-stack"
 
+import type { VisitResult } from "@/types/agenda"
+
 // Demo Tab Navigator types
 export type DemoTabParamList = {
   DemoCommunity: undefined
@@ -33,7 +35,8 @@ export type CreditsStackParamList = {
 export type AgendaStackParamList = {
   AgendaList: undefined
   NewVisit: { agendaId: string }
-  Collection: { agendaId: string }
+  Collection: { agendaId: string; visitResult: VisitResult }
+  VisitSummary: { agendaId: string; paymentId: string; visitResult: VisitResult }
 }
 
 export type MainTabParamList = {

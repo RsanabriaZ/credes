@@ -1,4 +1,4 @@
-import { ComponentType, useEffect, useMemo, useState } from "react"
+import { ComponentType, useEffect, useMemo, useRef, useState } from "react"
 import {
   ActivityIndicator,
   Alert,
@@ -107,29 +107,43 @@ export function CollectionScreen({ navigation, route }: Props) {
   const [reference, setReference] = useState("")
   const [notes, setNotes] = useState("")
   const [editing, setEditing] = useState<EditableField>(null)
+  const hasInitializedForm = useRef(false)
 
   useEffect(() => {
-    if (visit.data?.nextInstallmentAmount) {
-      setAmount(visit.data.nextInstallmentAmount.toFixed(2))
+    if (collection.isLoading || hasInitializedForm.current) return
+
+    if (collection.data) {
+      setAmount(collection.data.amount.toFixed(2))
+      setMethod(collection.data.paymentMethod)
+      setPaymentDate(collection.data.paymentDate)
+      setPaymentTime(collection.data.paymentTime)
+      setReference(collection.data.reference)
+      setNotes(collection.data.notes)
+      hasInitializedForm.current = true
+    } else if (visit.data) {
+      if (visit.data.nextInstallmentAmount) {
+        setAmount(visit.data.nextInstallmentAmount.toFixed(2))
+      }
+      hasInitializedForm.current = true
     }
-  }, [visit.data?.nextInstallmentAmount])
+  }, [collection.data, collection.isLoading, visit.data])
 
   const numericAmount = Number(amount || 0)
 
   const save = async (showConfirmation = true) => {
     if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
       Alert.alert("Monto requerido", "Ingresa un monto recibido mayor que cero.")
-      return false
+      return null
     }
     if (visit.data && numericAmount > visit.data.outstandingBalance) {
       Alert.alert(
         "Monto mayor al saldo",
         "El monto recibido no puede superar el saldo pendiente del crédito.",
       )
-      return false
+      return null
     }
 
-    const wasSaved = await collection.save({
+    const paymentId = await collection.save({
       amount: numericAmount,
       paymentDate,
       paymentTime,
@@ -137,19 +151,23 @@ export function CollectionScreen({ navigation, route }: Props) {
       reference,
       notes,
     })
-    if (wasSaved && showConfirmation) {
+    if (paymentId && showConfirmation) {
       Alert.alert(
         collection.paymentId ? "Cobro actualizado" : "Cobro guardado",
         "La información del pago se guardó correctamente.",
       )
     }
-    return wasSaved
+    return paymentId
   }
 
   const continueFlow = async () => {
-    const wasSaved = await save(false)
-    if (!wasSaved) return
-    Alert.alert("Cobro guardado", "El pago está listo para revisarse en el resumen.")
+    const paymentId = await save(false)
+    if (!paymentId) return
+    navigation.navigate("VisitSummary", {
+      agendaId: route.params.agendaId,
+      paymentId,
+      visitResult: route.params.visitResult,
+    })
   }
 
   return (
@@ -175,7 +193,7 @@ export function CollectionScreen({ navigation, route }: Props) {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Guardar cobro"
-          disabled={!visit.data || collection.isSaving}
+          disabled={!visit.data || collection.isLoading || collection.isSaving}
           hitSlop={10}
           onPress={() => void save()}
         >
@@ -191,17 +209,24 @@ export function CollectionScreen({ navigation, route }: Props) {
 
       <FlowStepper />
 
-      {visit.isLoading && !visit.data ? (
+      {(visit.isLoading && !visit.data) || collection.isLoading ? (
         <View style={$state}>
           <ActivityIndicator size="large" color={theme.colors.tint} />
           <Text style={themed($stateText)}>Cargando información del cobro...</Text>
         </View>
-      ) : visit.error && !visit.data ? (
-        <Pressable accessibilityRole="button" onPress={() => void visit.retry()} style={$state}>
+      ) : (visit.error && !visit.data) || collection.loadError ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            void visit.retry()
+            void collection.retry()
+          }}
+          style={$state}
+        >
           <Text weight="bold" style={themed($stateTitle)}>
             No pudimos cargar el cobro
           </Text>
-          <Text style={themed($stateText)}>{visit.error}</Text>
+          <Text style={themed($stateText)}>{visit.error || collection.loadError}</Text>
           <Text weight="medium" style={$retryText}>
             Toca para reintentar
           </Text>
