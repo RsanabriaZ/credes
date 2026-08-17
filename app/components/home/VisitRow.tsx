@@ -1,4 +1,4 @@
-import { TextStyle, View, ViewStyle } from "react-native"
+import { Pressable, TextStyle, View, ViewStyle } from "react-native"
 import { MapPin } from "lucide-react-native"
 
 import { Text } from "@/components/Text"
@@ -18,22 +18,38 @@ const currency = new Intl.NumberFormat("es-SV", {
   minimumFractionDigits: 2,
 })
 
-function formatTime(date: string) {
+function formatTime(date: string | null) {
+  if (!date) return "Sin\nhora"
+
   return new Intl.DateTimeFormat("en-US", {
     hour: "2-digit",
     minute: "2-digit",
     hour12: true,
+    timeZone: "America/El_Salvador",
   })
     .format(new Date(date))
     .replace(" ", "\n")
 }
 
-export function VisitRow({ visit, isLast }: { visit: DashboardVisit; isLast: boolean }) {
+export function VisitRow({
+  visit,
+  isLast,
+  onPress,
+}: {
+  visit: DashboardVisit
+  isLast: boolean
+  onPress?: () => void
+}) {
   const { themed } = useAppTheme()
   const status = STATUS[visit.status]
 
   return (
-    <View style={[themed($row), isLast && $lastRow]}>
+    <Pressable
+      accessibilityRole={onPress ? "button" : undefined}
+      disabled={!onPress}
+      onPress={onPress}
+      style={({ pressed }) => [themed($row), isLast && $lastRow, pressed && $pressed]}
+    >
       <View style={themed($timeBox)}>
         <Text style={themed($time)}>{formatTime(visit.startsAt)}</Text>
       </View>
@@ -58,7 +74,7 @@ export function VisitRow({ visit, isLast }: { visit: DashboardVisit; isLast: boo
           <Text style={[$statusText, { color: status.color }]}>{status.label}</Text>
         </View>
       </View>
-    </View>
+    </Pressable>
   )
 }
 
@@ -72,6 +88,7 @@ const $row: ThemedStyle<ViewStyle> = ({ colors }) => ({
   borderBottomColor: colors.separator,
 })
 const $lastRow: ViewStyle = { borderBottomWidth: 0 }
+const $pressed: ViewStyle = { opacity: 0.72 }
 const $timeBox: ThemedStyle<ViewStyle> = ({ colors }) => ({
   width: 72,
   height: 64,

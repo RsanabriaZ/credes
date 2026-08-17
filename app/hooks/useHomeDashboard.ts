@@ -1,84 +1,92 @@
-import { useEffect, useState } from "react"
+import { useCallback, useRef, useState } from "react"
+import { useFocusEffect } from "@react-navigation/native"
 
-import { getCurrentProfile } from "@/repositories/homeRepository"
-import type { DashboardAlert, DashboardSummary, DashboardVisit } from "@/types/home"
+import { getHomeDashboard } from "@/repositories/homeRepository"
+import type { HomeDashboardData } from "@/types/home"
 
-const today = new Date()
+type LoadKind = "initial" | "refresh"
 
-const atTimeToday = (hour: number, minute: number) => {
-  const date = new Date(today)
-  date.setHours(hour, minute, 0, 0)
-  return date.toISOString()
+function getErrorMessage(reason: unknown) {
+  if (reason instanceof Error) return reason.message
+  if (
+    typeof reason === "object" &&
+    reason !== null &&
+    "message" in reason &&
+    typeof reason.message === "string"
+  ) {
+    return reason.message
+  }
+  return "No se pudo cargar el inicio."
 }
 
-const summary: DashboardSummary = {
-  assignedCredits: 12,
-  expectedAmount: 5240,
-  collectedAmount: 3150,
-  overdueCredits: 3,
+export function getSalvadorGreeting(date = new Date()) {
+  const hourPart = new Intl.DateTimeFormat("en-US", {
+    hour: "numeric",
+    hourCycle: "h23",
+    timeZone: "America/El_Salvador",
+  })
+    .formatToParts(date)
+    .find((part) => part.type === "hour")
+  const hour = Number(hourPart?.value ?? 0)
+
+  if (hour < 12) return "Buenos días"
+  if (hour < 18) return "Buenas tardes"
+  return "Buenas noches"
 }
-
-const visits: DashboardVisit[] = [
-  {
-    id: "demo-visit-1",
-    startsAt: atTimeToday(9, 0),
-    title: "Grupo Esperanza",
-    address: "Col. San José, Calle 10 #123",
-    amount: 450,
-    status: "AL_DIA",
-  },
-  {
-    id: "demo-visit-2",
-    startsAt: atTimeToday(11, 30),
-    title: "Grupo Las Flores",
-    address: "Col. El Centro, Av. Principal #45",
-    amount: 580,
-    status: "POR_VENCER",
-  },
-  {
-    id: "demo-visit-3",
-    startsAt: atTimeToday(14, 0),
-    title: "Grupo Unidos",
-    address: "Col. Bella Vista, Calle 5 #67",
-    amount: 720,
-    status: "ATRASADO",
-  },
-]
-
-const alerts: DashboardAlert[] = [
-  {
-    id: "overdue-installments",
-    tone: "danger",
-    title: "Grupo Las Flores tiene 2 cuotas atrasadas",
-    description: "Comunícate con el grupo para regularizar.",
-  },
-  {
-    id: "today-visits",
-    tone: "warning",
-    title: "Tienes 3 visitas programadas para hoy",
-    description: "Revisa tu agenda para más detalles.",
-  },
-]
 
 export function useHomeDashboard() {
-  const [firstName, setFirstName] = useState("Carlos")
+  const [data, setData] = useState<HomeDashboardData | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [isLoading, setIsLoading] = useState(true)
+  const [isRefreshing, setIsRefreshing] = useState(false)
+  const hasLoaded = useRef(false)
+  const requestId = useRef(0)
 
-  useEffect(() => {
-    let isMounted = true
+  const load = useCallback(async (kind: LoadKind) => {
+    const currentRequest = ++requestId.current
 
-    void getCurrentProfile()
-      .then((profile) => {
-        const name = profile?.nombre_completo.trim().split(/\s+/)[0]
-        if (isMounted && name) setFirstName(name)
-      })
-      .catch(() => {
-        // The dashboard remains usable with its friendly fallback when a profile is unavailable.
-      })
+    if (kind === "initial") setIsLoading(true)
+    else setIsRefreshing(true)
+    setError(null)
 
-    return () => {
-      isMounted = false
+    try {
+      const dashboard = await getHomeDashboard()
+      if (requestId.current === currentRequest) {
+        setData(dashboard)
+        hasLoaded.current = true
+      }
+    } catch (reason) {
+      if (requestId.current === currentRequest) {
+        setError(getErrorMessage(reason))
+      }
+    } finally {
+      if (requestId.current === currentRequest) {
+        setIsLoading(false)
+        setIsRefreshing(false)
+      }
     }
   }, [])
 
-  return { firstName, summary, visits, alerts }
+  useFocusEffect(
+    useCallback(() => {
+      void load(hasLoaded.current ? "refresh" : "initial")
+
+      return () => {
+        requestId.current += 1
+      }
+    }, [load]),
+  )
+
+  const refresh = useCallback(() => load("refresh"), [load])
+  const retry = useCallback(() => load(data ? "refresh" : "initial"), [data, load])
+
+  return {
+    data,
+    error,
+    isLoading,
+    isRefreshing,
+    greeting: getSalvadorGreeting(),
+    refresh,
+    retry,
+  }
 }

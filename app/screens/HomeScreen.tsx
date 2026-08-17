@@ -1,5 +1,6 @@
 import { ComponentType } from "react"
-import { Pressable, TextStyle, View, ViewStyle } from "react-native"
+import { Pressable, RefreshControl, TextStyle, View, ViewStyle } from "react-native"
+import { NavigationProp, useNavigation } from "@react-navigation/native"
 import {
   AlertCircle,
   Bell,
@@ -12,14 +13,16 @@ import {
   WalletCards,
 } from "lucide-react-native"
 
+import { Button } from "@/components/Button"
 import { SummaryCard } from "@/components/home/SummaryCard"
 import { VisitRow } from "@/components/home/VisitRow"
 import { Screen } from "@/components/Screen"
 import { Text } from "@/components/Text"
 import { useHomeDashboard } from "@/hooks/useHomeDashboard"
+import type { MainTabParamList } from "@/navigators/navigationTypes"
 import { useAppTheme } from "@/theme/context"
 import type { ThemedStyle } from "@/theme/types"
-import type { DashboardAlert } from "@/types/home"
+import type { DashboardAlert, DashboardClosing } from "@/types/home"
 
 const currency = new Intl.NumberFormat("es-SV", {
   style: "currency",
@@ -29,7 +32,12 @@ const currency = new Intl.NumberFormat("es-SV", {
 
 export function HomeScreen() {
   const { themed } = useAppTheme()
-  const { firstName, summary, visits, alerts } = useHomeDashboard()
+  const navigation = useNavigation<NavigationProp<MainTabParamList>>()
+  const { data, error, greeting, isLoading, isRefreshing, refresh, retry } = useHomeDashboard()
+
+  const openAlert = (alert: DashboardAlert) => {
+    navigation.navigate(alert.creditId ? "Creditos" : "Agenda")
+  }
 
   return (
     <Screen
@@ -40,6 +48,7 @@ export function HomeScreen() {
       ScrollViewProps={{
         showsVerticalScrollIndicator: false,
         contentContainerStyle: themed($scrollContent),
+        refreshControl: <RefreshControl refreshing={isRefreshing} onRefresh={refresh} />,
       }}
     >
       <View style={themed($header)}>
@@ -49,86 +58,189 @@ export function HomeScreen() {
           </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel="Notificaciones" hitSlop={12}>
             <Bell color="#FFFFFF" size={29} strokeWidth={2.1} />
-            <View style={themed($notificationBadge)}>
-              <Text style={$notificationCount}>3</Text>
-            </View>
+            {!!data?.unreadNotifications && (
+              <View style={themed($notificationBadge)}>
+                <Text style={$notificationCount}>
+                  {data.unreadNotifications > 99 ? "99+" : data.unreadNotifications}
+                </Text>
+              </View>
+            )}
           </Pressable>
         </View>
-        <Text style={themed($greeting)}>¡Buenos días, {firstName}!</Text>
-        <Text style={themed($role)}>Asesor de crédito</Text>
+        {data ? (
+          <>
+            <Text style={themed($greeting)}>
+              ¡{greeting}, {data.firstName}!
+            </Text>
+            <Text style={themed($role)}>{data.roleName}</Text>
+          </>
+        ) : (
+          <HeaderSkeleton />
+        )}
       </View>
 
       <View style={themed($body)}>
-        <SectionCard style={themed($summarySection)}>
-          <Text style={themed($sectionTitle)}>Resumen de hoy</Text>
-          <View style={$summaryRow}>
-            <SummaryCard
-              icon={WalletCards}
-              iconColor="#FFFFFF"
-              iconBackground="#4D96F8"
-              value={String(summary.assignedCredits)}
-              label={"Créditos\nasignados"}
-            />
-            <View style={$summaryGap} />
-            <SummaryCard
-              icon={CircleDollarSign}
-              iconColor="#FFFFFF"
-              iconBackground="#47C47A"
-              value={currency.format(summary.expectedAmount)}
-              label={"Monto esperado\nhoy"}
-            />
-          </View>
-          <View style={$summaryRow}>
-            <SummaryCard
-              icon={ReceiptText}
-              iconColor="#FFFFFF"
-              iconBackground="#8B68F6"
-              value={currency.format(summary.collectedAmount)}
-              label={"Monto cobrado\nhoy"}
-            />
-            <View style={$summaryGap} />
-            <SummaryCard
-              icon={AlertCircle}
-              iconColor="#FFFFFF"
-              iconBackground="#FF5D63"
-              value={String(summary.overdueCredits)}
-              label={"Créditos\natrasados"}
-            />
-          </View>
-        </SectionCard>
+        {isLoading && !data ? (
+          <DashboardSkeleton />
+        ) : error && !data ? (
+          <ErrorCard message={error} onRetry={retry} />
+        ) : data ? (
+          <>
+            {!!error && <InlineError message={error} onRetry={retry} />}
+            <SectionCard style={themed($summarySection)}>
+              <Text style={themed($sectionTitle)}>Resumen de hoy</Text>
+              <View style={$summaryRow}>
+                <SummaryCard
+                  icon={WalletCards}
+                  iconColor="#FFFFFF"
+                  iconBackground="#4D96F8"
+                  value={String(data.summary.assignedCredits)}
+                  label={"Créditos\nasignados"}
+                  onPress={() => navigation.navigate("Creditos")}
+                />
+                <View style={$summaryGap} />
+                <SummaryCard
+                  icon={CircleDollarSign}
+                  iconColor="#FFFFFF"
+                  iconBackground="#47C47A"
+                  value={currency.format(data.summary.expectedAmount)}
+                  label={"Monto esperado\nhoy"}
+                />
+              </View>
+              <View style={$summaryRow}>
+                <SummaryCard
+                  icon={ReceiptText}
+                  iconColor="#FFFFFF"
+                  iconBackground="#8B68F6"
+                  value={currency.format(data.summary.collectedAmount)}
+                  label={"Monto cobrado\nhoy"}
+                />
+                <View style={$summaryGap} />
+                <SummaryCard
+                  icon={AlertCircle}
+                  iconColor="#FFFFFF"
+                  iconBackground="#FF5D63"
+                  value={String(data.summary.overdueCredits)}
+                  label={"Créditos\natrasados"}
+                  onPress={() => navigation.navigate("Creditos")}
+                />
+              </View>
+            </SectionCard>
 
-        <SectionCard>
-          <View style={themed($sectionHeader)}>
-            <Text style={themed($sectionTitle)}>Próximas visitas</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel="Ver agenda">
-              <Text style={themed($sectionLink)}>Ver agenda</Text>
-            </Pressable>
-          </View>
-          {visits.map((visit, index) => (
-            <VisitRow key={visit.id} visit={visit} isLast={index === visits.length - 1} />
-          ))}
-        </SectionCard>
+            <SectionCard>
+              <View style={themed($sectionHeader)}>
+                <Text style={themed($sectionTitle)}>Próximas visitas</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Ver agenda"
+                  onPress={() => navigation.navigate("Agenda")}
+                >
+                  <Text style={themed($sectionLink)}>Ver agenda</Text>
+                </Pressable>
+              </View>
+              {data.visits.length ? (
+                data.visits.map((visit, index) => (
+                  <VisitRow
+                    key={visit.id}
+                    visit={visit}
+                    isLast={index === data.visits.length - 1}
+                    onPress={() => navigation.navigate("Agenda")}
+                  />
+                ))
+              ) : (
+                <EmptySection message="No tienes visitas pendientes para hoy." />
+              )}
+            </SectionCard>
 
-        <SectionCard style={$alertsCard}>
-          <Text style={themed([$sectionTitle, $alertsTitle])}>Alertas importantes</Text>
-          {alerts.map((alert, index) => (
-            <AlertRow key={alert.id} alert={alert} isLast={index === alerts.length - 1} />
-          ))}
-        </SectionCard>
+            <SectionCard style={$alertsCard}>
+              <Text style={themed([$sectionTitle, $alertsTitle])}>Alertas importantes</Text>
+              {data.alerts.length ? (
+                data.alerts.map((alert, index) => (
+                  <AlertRow
+                    key={alert.id}
+                    alert={alert}
+                    isLast={index === data.alerts.length - 1}
+                    onPress={() => openAlert(alert)}
+                  />
+                ))
+              ) : (
+                <EmptySection message="No tienes alertas importantes." />
+              )}
+            </SectionCard>
 
-        <QuickAction
-          icon={ClipboardCheck}
-          title="Registrar pago"
-          description="Registra un nuevo pago rápidamente"
-        />
-        <QuickAction
-          icon={CalendarDays}
-          title="Cierre del día"
-          description="Revisa tu jornada y realiza el cierre"
-        />
+            <QuickAction
+              icon={ClipboardCheck}
+              title="Registrar pago"
+              description="Registra un nuevo pago rápidamente"
+              onPress={() => navigation.navigate("Cobros")}
+            />
+            <QuickAction
+              icon={CalendarDays}
+              title="Cierre del día"
+              description={closingDescription(data.closing.status)}
+              onPress={() => navigation.navigate("Cobros")}
+            />
+          </>
+        ) : null}
       </View>
     </Screen>
   )
+}
+
+function closingDescription(status: DashboardClosing["status"]) {
+  if (status === "CERRADO") return "Consulta el resumen de tu jornada"
+  if (status) return "Continúa el cierre de tu jornada"
+  return "Revisa tu jornada y realiza el cierre"
+}
+
+function HeaderSkeleton() {
+  return (
+    <View accessibilityLabel="Cargando datos del usuario">
+      <View style={[$skeleton, $headerSkeletonTitle]} />
+      <View style={[$skeleton, $headerSkeletonRole]} />
+    </View>
+  )
+}
+
+function DashboardSkeleton() {
+  return (
+    <View accessibilityLabel="Cargando resumen de inicio">
+      <View style={[$skeleton, $skeletonSummary]} />
+      <View style={[$skeleton, $skeletonSection]} />
+      <View style={[$skeleton, $skeletonSection]} />
+    </View>
+  )
+}
+
+function ErrorCard({ message, onRetry }: { message: string; onRetry: () => void }) {
+  const { themed } = useAppTheme()
+
+  return (
+    <SectionCard style={themed($errorCard)}>
+      <AlertCircle color="#DC2626" size={32} />
+      <Text weight="bold" style={themed($errorTitle)}>
+        No pudimos cargar tu inicio
+      </Text>
+      <Text style={themed($errorMessage)}>{message}</Text>
+      <Button text="Reintentar" preset="filled" onPress={onRetry} style={$retryButton} />
+    </SectionCard>
+  )
+}
+
+function InlineError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onRetry} style={$inlineError}>
+      <AlertCircle color="#991B1B" size={20} />
+      <Text style={$inlineErrorText} numberOfLines={2}>
+        {message} Toca para reintentar.
+      </Text>
+    </Pressable>
+  )
+}
+
+function EmptySection({ message }: { message: string }) {
+  const { themed } = useAppTheme()
+  return <Text style={themed($emptySection)}>{message}</Text>
 }
 
 function SectionCard({ children, style }: { children: React.ReactNode; style?: ViewStyle }) {
@@ -136,13 +248,25 @@ function SectionCard({ children, style }: { children: React.ReactNode; style?: V
   return <View style={[themed($sectionCard), style]}>{children}</View>
 }
 
-function AlertRow({ alert, isLast }: { alert: DashboardAlert; isLast: boolean }) {
+function AlertRow({
+  alert,
+  isLast,
+  onPress,
+}: {
+  alert: DashboardAlert
+  isLast: boolean
+  onPress: () => void
+}) {
   const { themed } = useAppTheme()
   const danger = alert.tone === "danger"
   const Icon = danger ? AlertCircle : CalendarDays
 
   return (
-    <Pressable accessibilityRole="button" style={[themed($alertRow), isLast && $lastAlertRow]}>
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [themed($alertRow), isLast && $lastAlertRow, pressed && $pressed]}
+    >
       <View style={[$alertIcon, danger ? $dangerAlertIcon : $warningAlertIcon]}>
         <Icon color={danger ? "#DC2626" : "#F59E0B"} size={25} />
       </View>
@@ -163,13 +287,19 @@ function QuickAction({
   icon: Icon,
   title,
   description,
+  onPress,
 }: {
   icon: ComponentType<{ color?: string; size?: number }>
   title: string
   description: string
+  onPress: () => void
 }) {
   return (
-    <Pressable accessibilityRole="button" style={$quickAction}>
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [$quickAction, pressed && $pressed]}
+    >
       <View style={$quickIcon}>
         <Icon color="#0C3E91" size={26} />
       </View>
@@ -266,6 +396,7 @@ const $sectionLink: ThemedStyle<TextStyle> = ({ colors, typography }) => ({
 })
 const $summaryRow: ViewStyle = { flexDirection: "row", marginTop: 12 }
 const $summaryGap: ViewStyle = { width: 12 }
+const $pressed: ViewStyle = { opacity: 0.72 }
 const $alertsCard: ViewStyle = { paddingHorizontal: 16, paddingTop: 12 }
 const $alertsTitle: TextStyle = { marginBottom: 4 }
 const $alertRow: ThemedStyle<ViewStyle> = ({ colors }) => ({
@@ -321,3 +452,51 @@ const $quickDescription: TextStyle = {
   lineHeight: 18,
   opacity: 0.94,
 }
+const $skeleton: ViewStyle = { backgroundColor: "#DCE3EE" }
+const $headerSkeletonTitle: ViewStyle = {
+  width: "72%",
+  height: 34,
+  marginTop: 35,
+  borderRadius: 10,
+  opacity: 0.38,
+}
+const $headerSkeletonRole: ViewStyle = {
+  width: "42%",
+  height: 20,
+  marginTop: 10,
+  borderRadius: 7,
+  opacity: 0.3,
+}
+const $skeletonSummary: ViewStyle = { height: 286, marginBottom: 16, borderRadius: 18 }
+const $skeletonSection: ViewStyle = { height: 190, marginBottom: 16, borderRadius: 18 }
+const $errorCard: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  alignItems: "center",
+  padding: spacing.lg,
+})
+const $errorTitle: ThemedStyle<TextStyle> = ({ colors }) => ({
+  color: colors.palette.neutral800,
+  fontSize: 18,
+  marginTop: 10,
+})
+const $errorMessage: ThemedStyle<TextStyle> = ({ colors }) => ({
+  color: colors.textDim,
+  textAlign: "center",
+  marginTop: 6,
+})
+const $retryButton: ViewStyle = { alignSelf: "stretch", marginTop: 18 }
+const $inlineError: ViewStyle = {
+  flexDirection: "row",
+  alignItems: "center",
+  padding: 12,
+  marginBottom: 12,
+  borderRadius: 12,
+  backgroundColor: "#FEE2E2",
+}
+const $inlineErrorText: TextStyle = { flex: 1, color: "#991B1B", marginLeft: 8, fontSize: 13 }
+const $emptySection: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
+  color: colors.textDim,
+  paddingHorizontal: spacing.md,
+  paddingTop: spacing.sm,
+  paddingBottom: spacing.lg,
+  textAlign: "center",
+})

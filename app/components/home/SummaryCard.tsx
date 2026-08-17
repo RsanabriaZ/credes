@@ -1,5 +1,5 @@
 import { ComponentType } from "react"
-import { TextStyle, View, ViewStyle } from "react-native"
+import { Pressable, TextStyle, View, ViewStyle } from "react-native"
 import { LucideProps } from "lucide-react-native"
 
 import { Text } from "@/components/Text"
@@ -12,6 +12,7 @@ interface SummaryCardProps {
   iconBackground: string
   value: string
   label: string
+  onPress?: () => void
 }
 
 export function SummaryCard({
@@ -20,11 +21,17 @@ export function SummaryCard({
   iconBackground,
   value,
   label,
+  onPress,
 }: SummaryCardProps) {
   const { themed } = useAppTheme()
 
   return (
-    <View style={themed($card)}>
+    <Pressable
+      accessibilityRole={onPress ? "button" : undefined}
+      disabled={!onPress}
+      onPress={onPress}
+      style={({ pressed }) => [themed($card), pressed && $pressed]}
+    >
       <View style={[$iconCircle, { backgroundColor: iconBackground }]}>
         <Icon size={30} color={iconColor} strokeWidth={2} />
       </View>
@@ -34,7 +41,7 @@ export function SummaryCard({
         </Text>
         <Text style={themed($label)}>{label}</Text>
       </View>
-    </View>
+    </Pressable>
   )
 }
 
@@ -61,6 +68,7 @@ const $iconCircle: ViewStyle = {
 }
 
 const $copy: ViewStyle = { flex: 1 }
+const $pressed: ViewStyle = { opacity: 0.72 }
 
 const $value: ThemedStyle<TextStyle> = ({ colors, typography }) => ({
   color: colors.palette.neutral800,
