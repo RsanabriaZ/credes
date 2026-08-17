@@ -1,4 +1,4 @@
-import { ComponentType, useEffect, useState } from "react"
+import { ComponentType, useEffect, useRef, useState } from "react"
 import {
   ActivityIndicator,
   Alert,
@@ -17,8 +17,12 @@ import {
   ChevronDown,
   ChevronRight,
   Clock3,
+  Fuel,
   MapPin,
   Minus,
+  Plus,
+  ReceiptText,
+  Trash2,
   UsersRound,
   X,
 } from "lucide-react-native"
@@ -26,6 +30,7 @@ import {
 import { Screen } from "@/components/Screen"
 import { Text } from "@/components/Text"
 import { TextField } from "@/components/TextField"
+import { useAgendaExpenses } from "@/hooks/useAgendaExpenses"
 import { useAgendaVisit } from "@/hooks/useAgendaVisit"
 import type { AgendaStackParamList } from "@/navigators/navigationTypes"
 import { useAppTheme } from "@/theme/context"
@@ -34,6 +39,36 @@ import type { VisitResult } from "@/types/agenda"
 
 type Props = NativeStackScreenProps<AgendaStackParamList, "NewVisit">
 type EditableField = "date" | "time" | null
+interface FormExpense {
+  amount: string
+  description: string
+  expenseType: string
+  id?: string
+  localId: string
+}
+
+let expenseSequence = 0
+
+function createExpense(expenseType: string): FormExpense {
+  expenseSequence += 1
+  return {
+    amount: "",
+    description:
+      expenseType === "fuel"
+        ? "Combustible para visita"
+        : expenseType === "minor"
+          ? "Peaje y parqueo"
+          : "",
+    expenseType,
+    localId: `expense-${expenseSequence}`,
+  }
+}
+
+function parseExpenseAmount(value: string) {
+  const normalized = value.replace(",", ".").replace(/[^\d.]/g, "")
+  const [integer = "", ...decimals] = normalized.split(".")
+  return decimals.length ? `${integer}.${decimals.join("").slice(0, 2)}` : integer
+}
 
 const currency = new Intl.NumberFormat("es-SV", {
   style: "currency",
@@ -77,11 +112,15 @@ function formatTime(value: string | null) {
 export function NewVisitScreen({ navigation, route }: Props) {
   const { themed, theme } = useAppTheme()
   const { data, error, isLoading, isSaving, retry, save } = useAgendaVisit(route.params.agendaId)
+  const expensesState = useAgendaExpenses(route.params.agendaId)
   const [scheduledDate, setScheduledDate] = useState("")
   const [scheduledTime, setScheduledTime] = useState("")
   const [notes, setNotes] = useState("")
   const [result, setResult] = useState<VisitResult>("REALIZADA")
   const [editing, setEditing] = useState<EditableField>(null)
+  const [hasExpenses, setHasExpenses] = useState(false)
+  const [expenses, setExpenses] = useState<FormExpense[]>([])
+  const hasInitializedExpenses = useRef(false)
 
   useEffect(() => {
     if (!data) return
@@ -90,15 +129,73 @@ export function NewVisitScreen({ navigation, route }: Props) {
     setNotes(data.notes)
   }, [data])
 
+  useEffect(() => {
+    if (expensesState.isLoading || hasInitializedExpenses.current) return
+    setHasExpenses(expensesState.data.length > 0)
+    setExpenses(
+      expensesState.data.map((expense) => ({
+        id: expense.id,
+        localId: expense.id,
+        amount: expense.amount.toFixed(2),
+        description: expense.description,
+        expenseType: expense.expenseType,
+      })),
+    )
+    hasInitializedExpenses.current = true
+  }, [expensesState.data, expensesState.isLoading])
+
+  const enableExpenses = () => {
+    setHasExpenses(true)
+    if (!expenses.length) setExpenses([createExpense("fuel"), createExpense("minor")])
+  }
+
+  const disableExpenses = () => {
+    setHasExpenses(false)
+    setExpenses([])
+  }
+
+  const updateExpense = (localId: string, values: Partial<FormExpense>) => {
+    setExpenses((current) =>
+      current.map((expense) => (expense.localId === localId ? { ...expense, ...values } : expense)),
+    )
+  }
+
+  const totalExpenses = expenses.reduce((total, expense) => total + Number(expense.amount || 0), 0)
+
   const saveDraft = async (showConfirmation = true) => {
-    const wasSaved = await save({
+    const expenseDrafts = hasExpenses
+      ? expenses
+          .map((expense) => ({ ...expense, numericAmount: Number(expense.amount || 0) }))
+          .filter((expense) => expense.numericAmount > 0)
+      : []
+
+    if (hasExpenses && !expenseDrafts.length) {
+      Alert.alert("Monto requerido", "Agrega al menos un gasto con un monto mayor que cero.")
+      return false
+    }
+    if (expenseDrafts.some((expense) => !expense.expenseType.trim())) {
+      Alert.alert("Tipo de gasto requerido", "Escribe el nombre de cada gasto agregado.")
+      return false
+    }
+
+    const visitWasSaved = await save({
       scheduledDate,
       scheduledTime: scheduledTime || null,
       notes,
     })
-    if (wasSaved && showConfirmation)
+    if (!visitWasSaved) return false
+
+    const expensesWereSaved = await expensesState.save(
+      expenseDrafts.map((expense) => ({
+        id: expense.id,
+        amount: expense.numericAmount,
+        description: expense.description,
+        expenseType: expense.expenseType,
+      })),
+    )
+    if (expensesWereSaved && showConfirmation)
       Alert.alert("Visita guardada", "Los datos se guardaron correctamente.")
-    return wasSaved
+    return expensesWereSaved
   }
 
   const continueFlow = async () => {
@@ -130,11 +227,11 @@ export function NewVisitScreen({ navigation, route }: Props) {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Guardar visita"
-          disabled={!data || isSaving}
+          disabled={!data || isSaving || expensesState.isLoading || expensesState.isSaving}
           hitSlop={10}
           onPress={() => void saveDraft()}
         >
-          {isSaving ? (
+          {isSaving || expensesState.isSaving ? (
             <ActivityIndicator color="#0AAE9F" />
           ) : (
             <Text weight="semiBold" style={$saveText}>
@@ -146,17 +243,24 @@ export function NewVisitScreen({ navigation, route }: Props) {
 
       <VisitStepper />
 
-      {isLoading && !data ? (
+      {(isLoading && !data) || expensesState.isLoading ? (
         <View style={$state}>
           <ActivityIndicator size="large" color={theme.colors.tint} />
           <Text style={themed($stateText)}>Cargando visita...</Text>
         </View>
-      ) : error && !data ? (
-        <Pressable accessibilityRole="button" onPress={() => void retry()} style={$state}>
+      ) : (error && !data) || expensesState.error ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            void retry()
+            void expensesState.retry()
+          }}
+          style={$state}
+        >
           <Text weight="bold" style={themed($stateTitle)}>
             No pudimos cargar la visita
           </Text>
-          <Text style={themed($stateText)}>{error}</Text>
+          <Text style={themed($stateText)}>{error || expensesState.error}</Text>
           <Text weight="medium" style={$retryText}>
             Toca para reintentar
           </Text>
@@ -238,6 +342,72 @@ export function NewVisitScreen({ navigation, route }: Props) {
           </View>
 
           <Text weight="bold" style={themed($sectionTitle)}>
+            Gastos de gestión
+          </Text>
+          <View style={themed($expensesCard)}>
+            <View style={themed($expenseToggleRow)}>
+              <Text weight="medium" style={themed($expenseQuestion)}>
+                ¿Hubo gastos?
+              </Text>
+              <View style={themed($expenseToggle)}>
+                <Pressable
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: hasExpenses }}
+                  onPress={enableExpenses}
+                  style={[$toggleOption, hasExpenses && $selectedToggle]}
+                >
+                  <Text style={[themed($toggleText), hasExpenses && $selectedToggleText]}>Sí</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: !hasExpenses }}
+                  onPress={disableExpenses}
+                  style={[$toggleOption, !hasExpenses && $selectedToggle]}
+                >
+                  <Text style={[themed($toggleText), !hasExpenses && $selectedToggleText]}>No</Text>
+                </Pressable>
+              </View>
+            </View>
+
+            {hasExpenses && (
+              <>
+                {expenses.map((expense) => (
+                  <ExpenseRow
+                    key={expense.localId}
+                    expense={expense}
+                    onChange={(values) => updateExpense(expense.localId, values)}
+                    onRemove={() =>
+                      setExpenses((current) =>
+                        current.filter((item) => item.localId !== expense.localId),
+                      )
+                    }
+                  />
+                ))}
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() =>
+                    setExpenses((current) => [...current, createExpense("Otro gasto")])
+                  }
+                  style={({ pressed }) => [$addExpenseButton, pressed && $pressed]}
+                >
+                  <Plus color="#08A99F" size={20} />
+                  <Text weight="medium" style={$addExpenseText}>
+                    Agregar otro gasto
+                  </Text>
+                </Pressable>
+                <View style={$expenseTotalRow}>
+                  <Text weight="bold" style={themed($expenseTotalLabel)}>
+                    Total gastos
+                  </Text>
+                  <Text weight="bold" style={$expenseTotalValue}>
+                    {currency.format(totalExpenses)}
+                  </Text>
+                </View>
+              </>
+            )}
+          </View>
+
+          <Text weight="bold" style={themed($sectionTitle)}>
             Observaciones
           </Text>
           <View style={themed($notesWrapper)}>
@@ -284,11 +454,14 @@ export function NewVisitScreen({ navigation, route }: Props) {
 
           <Pressable
             accessibilityRole="button"
-            disabled={isSaving}
+            disabled={isSaving || expensesState.isSaving}
             onPress={() => void continueFlow()}
-            style={({ pressed }) => [$continueButton, (pressed || isSaving) && $buttonPressed]}
+            style={({ pressed }) => [
+              $continueButton,
+              (pressed || isSaving || expensesState.isSaving) && $buttonPressed,
+            ]}
           >
-            {isSaving ? (
+            {isSaving || expensesState.isSaving ? (
               <ActivityIndicator color="#FFFFFF" />
             ) : (
               <>
@@ -441,6 +614,81 @@ function InformationRow({
       </View>
       {onPress && <ChevronDown color="#32425F" size={20} />}
     </Pressable>
+  )
+}
+
+function ExpenseRow({
+  expense,
+  onChange,
+  onRemove,
+}: {
+  expense: FormExpense
+  onChange: (values: Partial<FormExpense>) => void
+  onRemove: () => void
+}) {
+  const { themed } = useAppTheme()
+  const isFuel = expense.expenseType === "fuel"
+  const isMinor = expense.expenseType === "minor"
+  const ExpenseIcon = isFuel ? Fuel : ReceiptText
+
+  return (
+    <View style={themed($expenseRow)}>
+      <ExpenseIcon color="#0BAFA7" size={21} />
+      <View style={$expenseCopy}>
+        {isFuel || isMinor ? (
+          <>
+            <Text weight="bold" style={themed($expenseName)}>
+              {isFuel ? "Gasolina" : "Gasto menor"}
+            </Text>
+            <Text style={$expenseDescription}>
+              {expense.description || (isFuel ? "Combustible para visita" : "Peaje y parqueo")}
+            </Text>
+          </>
+        ) : (
+          <>
+            <TextField
+              accessibilityLabel="Nombre del gasto"
+              containerStyle={$expenseNameFieldContainer}
+              inputWrapperStyle={$expenseNameFieldWrapper}
+              onChangeText={(value) => onChange({ expenseType: value })}
+              placeholder="Nombre del gasto"
+              style={$expenseNameInput}
+              value={expense.expenseType}
+            />
+            <TextField
+              accessibilityLabel="Descripción del gasto"
+              containerStyle={$expenseDescriptionFieldContainer}
+              inputWrapperStyle={$expenseDescriptionFieldWrapper}
+              onChangeText={(value) => onChange({ description: value })}
+              placeholder="Descripción opcional"
+              style={$expenseDescriptionInput}
+              value={expense.description}
+            />
+          </>
+        )}
+      </View>
+      <View style={themed($expenseAmountWrapper)}>
+        <Text style={$expenseCurrency}>$</Text>
+        <TextField
+          accessibilityLabel={`Monto de ${expense.expenseType}`}
+          containerStyle={$expenseAmountContainer}
+          inputWrapperStyle={$expenseAmountField}
+          keyboardType="decimal-pad"
+          onChangeText={(value) => onChange({ amount: parseExpenseAmount(value) })}
+          placeholder="0.00"
+          style={$expenseAmountInput}
+          value={expense.amount}
+        />
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Eliminar ${expense.expenseType}`}
+        hitSlop={8}
+        onPress={onRemove}
+      >
+        <Trash2 color="#DC5B5B" size={18} />
+      </Pressable>
+    </View>
   )
 }
 
@@ -697,6 +945,113 @@ const $resultLabel: ThemedStyle<TextStyle> = ({ colors }) => ({
   lineHeight: 13,
   textAlign: "center",
 })
+const $expensesCard: ThemedStyle<ViewStyle> = ({ colors }) => ({
+  overflow: "hidden",
+  paddingBottom: 10,
+  borderWidth: 1,
+  borderColor: colors.border,
+  borderRadius: 14,
+  backgroundColor: colors.palette.neutral100,
+  shadowColor: "#1B3558",
+  shadowOffset: { width: 0, height: 3 },
+  shadowOpacity: 0.04,
+  shadowRadius: 8,
+  elevation: 1,
+})
+const $expenseToggleRow: ThemedStyle<ViewStyle> = ({ colors }) => ({
+  minHeight: 46,
+  paddingHorizontal: 12,
+  flexDirection: "row",
+  alignItems: "center",
+  borderBottomWidth: 1,
+  borderBottomColor: colors.separator,
+})
+const $expenseQuestion: ThemedStyle<TextStyle> = ({ colors }) => ({
+  flex: 1,
+  color: colors.text,
+  fontSize: 12,
+})
+const $expenseToggle: ThemedStyle<ViewStyle> = ({ colors }) => ({
+  width: 140,
+  height: 32,
+  padding: 2,
+  flexDirection: "row",
+  borderWidth: 1,
+  borderColor: colors.border,
+  borderRadius: 7,
+})
+const $toggleOption: ViewStyle = {
+  flex: 1,
+  alignItems: "center",
+  justifyContent: "center",
+  borderRadius: 5,
+}
+const $selectedToggle: ViewStyle = { backgroundColor: "#08A99F" }
+const $toggleText: ThemedStyle<TextStyle> = ({ colors }) => ({ color: colors.text, fontSize: 11 })
+const $selectedToggleText: TextStyle = { color: "#FFFFFF" }
+const $expenseRow: ThemedStyle<ViewStyle> = ({ colors }) => ({
+  minHeight: 56,
+  paddingHorizontal: 12,
+  flexDirection: "row",
+  alignItems: "center",
+  gap: 9,
+  borderBottomWidth: 1,
+  borderBottomColor: colors.separator,
+})
+const $expenseCopy: ViewStyle = { flex: 1 }
+const $expenseName: ThemedStyle<TextStyle> = ({ colors }) => ({ color: colors.text, fontSize: 12 })
+const $expenseDescription: TextStyle = { color: "#738096", fontSize: 10 }
+const $expenseNameFieldContainer: ViewStyle = { flex: 1 }
+const $expenseNameFieldWrapper: ViewStyle = { minHeight: 36, borderWidth: 0 }
+const $expenseNameInput: TextStyle = { paddingHorizontal: 0, fontSize: 12 }
+const $expenseDescriptionFieldContainer: ViewStyle = { flex: 1 }
+const $expenseDescriptionFieldWrapper: ViewStyle = { minHeight: 25, borderWidth: 0 }
+const $expenseDescriptionInput: TextStyle = {
+  minHeight: 24,
+  paddingHorizontal: 0,
+  paddingVertical: 0,
+  color: "#738096",
+  fontSize: 10,
+}
+const $expenseAmountWrapper: ThemedStyle<ViewStyle> = ({ colors }) => ({
+  width: 105,
+  height: 38,
+  paddingLeft: 8,
+  flexDirection: "row",
+  alignItems: "center",
+  borderWidth: 1,
+  borderColor: colors.border,
+  borderRadius: 7,
+})
+const $expenseCurrency: TextStyle = { color: "#52617A", fontSize: 12 }
+const $expenseAmountContainer: ViewStyle = { flex: 1 }
+const $expenseAmountField: ViewStyle = { minHeight: 36, borderWidth: 0 }
+const $expenseAmountInput: TextStyle = { paddingHorizontal: 4, fontSize: 12 }
+const $addExpenseButton: ViewStyle = {
+  height: 38,
+  marginHorizontal: 10,
+  marginTop: 8,
+  flexDirection: "row",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: 7,
+  borderWidth: 1,
+  borderColor: "#08A99F",
+  borderRadius: 7,
+}
+const $addExpenseText: TextStyle = { color: "#08A99F", fontSize: 12 }
+const $expenseTotalRow: ViewStyle = {
+  paddingHorizontal: 12,
+  paddingTop: 10,
+  flexDirection: "row",
+  alignItems: "center",
+}
+const $expenseTotalLabel: ThemedStyle<TextStyle> = ({ colors }) => ({
+  flex: 1,
+  color: colors.text,
+  fontSize: 12,
+})
+const $expenseTotalValue: TextStyle = { color: "#08A99F", fontSize: 16 }
 const $notesWrapper: ThemedStyle<ViewStyle> = ({ colors }) => ({
   height: 92,
   borderWidth: 1,

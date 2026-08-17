@@ -78,6 +78,54 @@ export type Database = {
           },
         ]
       }
+      agenda_expenses: {
+        Row: {
+          advisor_id: string
+          agenda_id: string
+          amount: number
+          created_at: string
+          description: string | null
+          expense_type: string
+          id: string
+          updated_at: string
+        }
+        Insert: {
+          advisor_id: string
+          agenda_id: string
+          amount: number
+          created_at?: string
+          description?: string | null
+          expense_type: string
+          id?: string
+          updated_at?: string
+        }
+        Update: {
+          advisor_id?: string
+          agenda_id?: string
+          amount?: number
+          created_at?: string
+          description?: string | null
+          expense_type?: string
+          id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agenda_expenses_advisor_id_fkey"
+            columns: ["advisor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agenda_expenses_agenda_id_fkey"
+            columns: ["agenda_id"]
+            isOneToOne: false
+            referencedRelation: "agenda"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       credits: {
         Row: {
           address: string | null
