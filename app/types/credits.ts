@@ -1,4 +1,5 @@
 export type CreditListStatus = "AL_DIA" | "POR_VENCER" | "ATRASADO"
+export type CreditAgendaStatus = "pending" | "completed" | "cancelled" | "rescheduled"
 
 export interface CreditListItem {
   id: string
@@ -29,6 +30,7 @@ export type CreditActivity =
       type: "VISIT"
       occurredAt: string
       notes: string | null
+      status: CreditAgendaStatus
     }
 
 export interface CreditDetail {
@@ -36,6 +38,7 @@ export interface CreditDetail {
   creditNumber: string
   borrowerName: string
   borrowerType: "group" | "person"
+  address: string
   originalAmount: number
   outstandingBalance: number
   status: CreditListStatus

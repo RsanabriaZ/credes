@@ -208,9 +208,9 @@ export function CreditDetailScreen({ navigation, route }: Props) {
                   onPress={() => showPendingFeature("Registrar pago")}
                 />
                 <QuickAction
-                  icon={UsersRound}
-                  label={data.borrowerType === "group" ? "Ver integrantes" : "Ver cliente"}
-                  onPress={() => setShowAllMembers(true)}
+                  icon={CalendarDays}
+                  label="Agendar visita"
+                  onPress={() => navigation.navigate("ScheduleVisit", { creditId: data.id })}
                 />
                 <QuickAction icon={Phone} label="Llamar" onPress={() => void callMember()} />
                 <QuickAction
@@ -349,13 +349,22 @@ function ActivityRow({ activity, isLast }: { activity: CreditActivity; isLast: b
   const { themed } = useAppTheme()
   const isPayment = activity.type === "PAYMENT"
   const Icon = isPayment ? CircleDollarSign : ClipboardList
+  const visitLabel =
+    activity.type === "VISIT"
+      ? {
+          pending: "Visita programada",
+          completed: "Visita realizada",
+          cancelled: "Visita cancelada",
+          rescheduled: "Visita reprogramada",
+        }[activity.status]
+      : null
   return (
     <View style={[$activityRow, !isLast && themed($rowBorder)]}>
       <View style={[$activityIcon, !isPayment && $visitIcon]}>
         <Icon color={isPayment ? "#08A6AC" : "#0967ED"} size={23} />
       </View>
       <Text weight="medium" style={themed($activityTitle)}>
-        {isPayment ? "Pago registrado" : "Visita realizada"}
+        {isPayment ? "Pago registrado" : visitLabel}
       </Text>
       <View style={$activityDate}>
         <CalendarDays color="#53678F" size={19} />

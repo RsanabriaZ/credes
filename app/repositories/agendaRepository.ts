@@ -216,6 +216,54 @@ export async function saveAgendaVisitDraft(agendaId: string, draft: AgendaVisitD
   if (!result.data) throw new Error("No se encontró la visita que intentas guardar.")
 }
 
+export async function scheduleCreditVisit({
+  creditId,
+  notes,
+  scheduledDate,
+  scheduledTime,
+}: {
+  creditId: string
+  notes: string
+  scheduledDate: string
+  scheduledTime: string
+}) {
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser()
+
+  if (authError) throw authError
+  if (!user) throw new Error("No hay una sesión autenticada.")
+
+  const creditResult = await supabase
+    .from("credits")
+    .select("id")
+    .eq("id", creditId)
+    .eq("advisor_id", user.id)
+    .maybeSingle()
+
+  if (creditResult.error) {
+    throw getDatabaseError("No se pudo validar el crédito", creditResult.error)
+  }
+  if (!creditResult.data) throw new Error("No se encontró el crédito que intentas agendar.")
+
+  const result = await supabase
+    .from("agenda")
+    .insert({
+      advisor_id: user.id,
+      credit_id: creditId,
+      notes: notes.trim() || null,
+      scheduled_date: scheduledDate,
+      scheduled_time: scheduledTime,
+      status: "pending",
+    })
+    .select("id")
+    .single()
+
+  if (result.error) throw getDatabaseError("No se pudo agendar la visita", result.error)
+  return result.data.id
+}
+
 export async function finalizeAgendaVisit(agendaId: string, visitResult: VisitResult) {
   const {
     data: { user },

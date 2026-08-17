@@ -22,6 +22,7 @@ type PendingAgenda = Pick<Agenda, "credit_id" | "scheduled_date">
 type Member = Pick<GroupMember, "group_id">
 type DetailCredit = Pick<
   Credit,
+  | "address"
   | "advisor_id"
   | "credit_number"
   | "group_id"
@@ -35,7 +36,7 @@ type DetailCredit = Pick<
 type DetailMember = Pick<GroupMember, "person_id">
 type DetailPerson = Pick<Person, "full_name" | "id" | "phone">
 type DetailPayment = Pick<Payment, "amount" | "id" | "payment_date">
-type DetailAgenda = Pick<Agenda, "completed_at" | "id" | "notes" | "scheduled_date">
+type DetailAgenda = Pick<Agenda, "completed_at" | "id" | "notes" | "scheduled_date" | "status">
 
 const VISIBLE_STATUSES = ["active", "defaulted"]
 
@@ -150,7 +151,7 @@ export async function getCreditDetail(creditId: string): Promise<CreditDetail> {
   const creditResult = await supabase
     .from("credits")
     .select(
-      "id, advisor_id, credit_number, group_name, group_id, person_id, original_amount, outstanding_balance, status",
+      "id, advisor_id, credit_number, group_name, group_id, person_id, address, original_amount, outstanding_balance, status",
     )
     .eq("id", creditId)
     .eq("advisor_id", user.id)
@@ -163,8 +164,8 @@ export async function getCreditDetail(creditId: string): Promise<CreditDetail> {
 
   const credit = creditResult.data as DetailCredit
   const today = getTodayInElSalvador()
-  const [agendaResult, completedAgendaResult, paymentsResult, groupMembersResult] =
-    await Promise.all([
+  const [agendaResult, historyAgendaResult, paymentsResult, groupMembersResult] = await Promise.all(
+    [
       supabase
         .from("agenda")
         .select("scheduled_date")
@@ -175,11 +176,9 @@ export async function getCreditDetail(creditId: string): Promise<CreditDetail> {
         .limit(1),
       supabase
         .from("agenda")
-        .select("id, scheduled_date, completed_at, notes")
+        .select("id, scheduled_date, completed_at, notes, status")
         .eq("credit_id", creditId)
-        .eq("status", "completed")
-        .order("completed_at", { ascending: false, nullsFirst: false })
-        .limit(5),
+        .order("scheduled_date", { ascending: false }),
       supabase
         .from("payments")
         .select("id, amount, payment_date")
@@ -189,13 +188,14 @@ export async function getCreditDetail(creditId: string): Promise<CreditDetail> {
       credit.group_id
         ? supabase.from("group_members").select("person_id").eq("group_id", credit.group_id)
         : Promise.resolve({ data: [] as DetailMember[], error: null }),
-    ])
+    ],
+  )
 
   if (agendaResult.error) {
     throw getDatabaseError("No se pudo cargar el próximo pago", agendaResult.error)
   }
-  if (completedAgendaResult.error) {
-    throw getDatabaseError("No se pudo cargar el historial de visitas", completedAgendaResult.error)
+  if (historyAgendaResult.error) {
+    throw getDatabaseError("No se pudo cargar el historial de visitas", historyAgendaResult.error)
   }
   if (paymentsResult.error) {
     throw getDatabaseError("No se pudo cargar el historial de pagos", paymentsResult.error)
@@ -233,12 +233,18 @@ export async function getCreditDetail(creditId: string): Promise<CreditDetail> {
       amount: Number(payment.amount),
     }),
   )
-  const visits: CreditActivity[] = ((completedAgendaResult.data ?? []) as DetailAgenda[]).map(
+  const visits: CreditActivity[] = ((historyAgendaResult.data ?? []) as DetailAgenda[]).map(
     (agenda) => ({
       id: agenda.id,
       type: "VISIT",
       occurredAt: agenda.completed_at ?? `${agenda.scheduled_date}T00:00:00-06:00`,
       notes: agenda.notes,
+      status:
+        agenda.status === "completed" ||
+        agenda.status === "cancelled" ||
+        agenda.status === "rescheduled"
+          ? agenda.status
+          : "pending",
     }),
   )
   const nextPaymentDate = agendaResult.data?.[0]?.scheduled_date ?? null
@@ -248,14 +254,15 @@ export async function getCreditDetail(creditId: string): Promise<CreditDetail> {
     creditNumber: credit.credit_number,
     borrowerName: credit.group_name,
     borrowerType: credit.group_id ? "group" : "person",
+    address: credit.address?.trim() || "Dirección no registrada",
     originalAmount: Number(credit.original_amount),
     outstandingBalance: Number(credit.outstanding_balance),
     status: getStatus(credit, nextPaymentDate),
     nextPaymentDate,
     weeklyPayment: null,
     members,
-    recentActivity: [...payments, ...visits]
-      .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))
-      .slice(0, 3),
+    recentActivity: [...payments, ...visits].sort((a, b) =>
+      b.occurredAt.localeCompare(a.occurredAt),
+    ),
   }
 }

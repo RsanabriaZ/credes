@@ -12,6 +12,7 @@ import { CreditsScreen } from "@/screens/CreditsScreen"
 import { HomeScreen } from "@/screens/HomeScreen"
 import { NewVisitScreen } from "@/screens/NewVisitScreen"
 import { PlaceholderScreen } from "@/screens/PlaceholderScreen"
+import { ScheduleVisitScreen } from "@/screens/ScheduleVisitScreen"
 import { VisitSummaryScreen } from "@/screens/VisitSummaryScreen"
 import { useAppTheme } from "@/theme/context"
 import type { ThemedStyle } from "@/theme/types"
@@ -31,6 +32,7 @@ function CreditsNavigator() {
     <CreditsStack.Navigator screenOptions={{ headerShown: false }}>
       <CreditsStack.Screen name="CreditList" component={CreditsScreen} />
       <CreditsStack.Screen name="CreditDetail" component={CreditDetailScreen} />
+      <CreditsStack.Screen name="ScheduleVisit" component={ScheduleVisitScreen} />
     </CreditsStack.Navigator>
   )
 }
@@ -76,7 +78,17 @@ export function MainTabNavigator() {
       }}
     >
       <Tabs.Screen name="Inicio" component={HomeScreen} />
-      <Tabs.Screen name="Creditos" component={CreditsNavigator} options={{ title: "Créditos" }} />
+      <Tabs.Screen
+        name="Creditos"
+        component={CreditsNavigator}
+        options={({ route }) => ({
+          title: "Créditos",
+          tabBarStyle:
+            getFocusedRouteNameFromRoute(route) === "ScheduleVisit"
+              ? { display: "none" }
+              : themed($tabBar),
+        })}
+      />
       <Tabs.Screen
         name="Agenda"
         component={AgendaNavigator}

@@ -30,6 +30,7 @@ export type AppStackParamList = {
 export type CreditsStackParamList = {
   CreditList: undefined
   CreditDetail: { creditId: string }
+  ScheduleVisit: { creditId: string }
 }
 
 export type AgendaStackParamList = {
