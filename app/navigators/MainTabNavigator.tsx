@@ -6,6 +6,7 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack"
 import { CalendarDays, CircleDollarSign, House, UserRound, UsersRound } from "lucide-react-native"
 
 import { AgendaScreen } from "@/screens/AgendaScreen"
+import { ClientDetailScreen } from "@/screens/ClientDetailScreen"
 import { CollectionScreen } from "@/screens/CollectionScreen"
 import { CreditDetailScreen } from "@/screens/CreditDetailScreen"
 import { CreditsScreen } from "@/screens/CreditsScreen"
@@ -32,6 +33,7 @@ function CreditsNavigator() {
     <CreditsStack.Navigator screenOptions={{ headerShown: false }}>
       <CreditsStack.Screen name="CreditList" component={CreditsScreen} />
       <CreditsStack.Screen name="CreditDetail" component={CreditDetailScreen} />
+      <CreditsStack.Screen name="ClientDetail" component={ClientDetailScreen} />
       <CreditsStack.Screen name="ScheduleVisit" component={ScheduleVisitScreen} />
     </CreditsStack.Navigator>
   )
@@ -83,10 +85,11 @@ export function MainTabNavigator() {
         component={CreditsNavigator}
         options={({ route }) => ({
           title: "Créditos",
-          tabBarStyle:
-            getFocusedRouteNameFromRoute(route) === "ScheduleVisit"
-              ? { display: "none" }
-              : themed($tabBar),
+          tabBarStyle: ["ClientDetail", "ScheduleVisit"].includes(
+            getFocusedRouteNameFromRoute(route) ?? "",
+          )
+            ? { display: "none" }
+            : themed($tabBar),
         })}
       />
       <Tabs.Screen

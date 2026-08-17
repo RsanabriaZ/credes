@@ -159,18 +159,22 @@ export function CreditDetailScreen({ navigation, route }: Props) {
 
             <SectionCard title={data.borrowerType === "group" ? "Integrantes" : "Cliente"}>
               {data.members.length ? (
-                data.members
-                  .slice(0, showAllMembers ? undefined : 3)
-                  .map((member, index) => (
-                    <MemberRow
-                      key={member.id}
-                      member={member}
-                      isLast={
-                        index ===
-                        Math.min(data.members.length, showAllMembers ? data.members.length : 3) - 1
-                      }
-                    />
-                  ))
+                data.members.slice(0, showAllMembers ? undefined : 3).map((member, index) => (
+                  <MemberRow
+                    key={member.id}
+                    member={member}
+                    onPress={() =>
+                      navigation.navigate("ClientDetail", {
+                        creditId: data.id,
+                        personId: member.id,
+                      })
+                    }
+                    isLast={
+                      index ===
+                      Math.min(data.members.length, showAllMembers ? data.members.length : 3) - 1
+                    }
+                  />
+                ))
               ) : (
                 <Text style={themed($emptySection)}>No hay personas registradas.</Text>
               )}
@@ -337,10 +341,23 @@ function SectionCard({ title, children }: { title: string; children: React.React
   )
 }
 
-function MemberRow({ member, isLast }: { member: CreditMember; isLast: boolean }) {
+function MemberRow({
+  member,
+  isLast,
+  onPress,
+}: {
+  member: CreditMember
+  isLast: boolean
+  onPress: () => void
+}) {
   const { themed } = useAppTheme()
   return (
-    <Pressable style={({ pressed }) => [$row, !isLast && themed($rowBorder), pressed && $pressed]}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Ver detalle de ${member.fullName}`}
+      onPress={onPress}
+      style={({ pressed }) => [$row, !isLast && themed($rowBorder), pressed && $pressed]}
+    >
       <View style={$avatar}>
         <Text weight="medium" style={$avatarText}>
           {getInitials(member.fullName)}
